@@ -1,0 +1,60 @@
+{
+  "name": "pebble-round-timeline",
+  "author": "Josh Spicer",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "scripts": {
+    "test": "node tests/schedule.test.js"
+  },
+  "pebble": {
+    "displayName": "Round Timeline",
+    "uuid": "8c7c73ac-5e95-483c-8e0a-2d23c869ed17",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
+    "capabilities": [
+      "location"
+    ],
+    "messageKeys": [
+      "EVENTS",
+      "BUSY",
+      "SUN",
+      "RAIN",
+      "REFRESH"
+    ],
+    "resources": {
+      "media": []
+    },
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show daylight and rain where you are",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "To get sunrise, sunset and rain for the next 12 hours",
+        "required": true
+      },
+      {
+        "name": "Calendar",
+        "reason": "To put your events on the ring",
+        "required": false
+      }
+    ]
+  }
+}

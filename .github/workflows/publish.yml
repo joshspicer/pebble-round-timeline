@@ -1,0 +1,156 @@
+# Builds the face with the Pebble CLI and publishes it.
+#   - Every push to main replaces the "main" pre-release: the newest build, always at
+#     https://github.com/joshspicer/pebble-round-timeline/releases/download/main/pebble-round-timeline.pbw
+#   - A push to main whose package.json "version" hasn't been released yet uploads that version to the
+#     Pebble appstore and tags it (v1.1.0) with a GitHub release. Every store release needs a version not
+#     used before (developer.repebble.com/guides/appstore-publishing/preparing-a-submission).
+#   - Pull requests build and test only.
+# The appstore trusts this file on main (the dashboard's "Publish from GitHub Actions" setting), so there is
+# no stored credential: pebble publish exchanges GitHub's OIDC token for the store's. As the dashboard's
+# template advises, only the release job may mint one, and it doesn't build or run the repo's code.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PEBBLE_TOOL_VERSION: "5.5.0"
+  PEBBLE_SDK_VERSION: "4.44"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the phone-side logic
+        run: node tests/schedule.test.js
+
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Cache the Pebble SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/pebble-sdk   # pebble-tool's SDK folder on Linux (pebble_tool/util)
+          key: pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-${{ runner.os }}
+
+      - name: Install the Pebble CLI and SDK
+        run: |
+          uv tool install --python 3.13 "pebble-tool==$PEBBLE_TOOL_VERSION"
+          pebble sdk activate "$PEBBLE_SDK_VERSION" < /dev/null || pebble sdk install "$PEBBLE_SDK_VERSION" < /dev/null
+
+      - name: Build
+        # pebble build names the .pbw after the checkout folder; give it the app's name.
+        run: |
+          pebble build < /dev/null
+          cp build/*.pbw pebble-round-timeline.pbw
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pbw
+          path: |
+            pebble-round-timeline.pbw
+            screenshots/gabbro_*.png
+            store/description.txt
+
+  main-build:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: pbw }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          short=${GITHUB_SHA::7}
+          gh release delete main --yes --cleanup-tag || true
+          gh release create main pebble-round-timeline.pbw --target "$GITHUB_SHA" --prerelease \
+            --title "Latest build of main ($short)" \
+            --notes "The newest build of main ($short), not an appstore release. Open pebble-round-timeline.pbw on your iPhone and share it to the Pebble app, or run: pebble install --phone <IP> pebble-round-timeline.pbw"
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: new
+        name: Is this version new?
+        run: |
+          if gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" > /dev/null 2>&1; then
+            echo "v$VERSION is already released; bump package.json's version to publish."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # pebble publish reads package.json; the .pbw is the one the build job made, not rebuilt here.
+      - if: steps.new.outputs.new == 'true'
+        uses: actions/checkout@v4
+      - if: steps.new.outputs.new == 'true'
+        uses: actions/download-artifact@v4
+        with: { name: pbw }
+      - if: steps.new.outputs.new == 'true'
+        uses: astral-sh/setup-uv@v6
+
+      - name: Is the app on the store?
+        if: steps.new.outputs.new == 'true'
+        # A workflow's token may add releases to an existing app but not create one (the create call
+        # answers 401): the first release is published once by hand, signed in (README.md).
+        run: |
+          TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://appstore-api.repebble.com" | jq -r .value)
+          uuid=$(unzip -p pebble-round-timeline.pbw appinfo.json | jq -r '.uuid | ascii_downcase')
+          if ! curl -fsS -H "Authorization: Bearer $TOKEN" https://appstore-api.repebble.com/api/v1/developer/me \
+              | jq -e --arg u "$uuid" '.app_lookup.by_app_uuid | to_entries | any(.key | ascii_downcase == $u)' > /dev/null; then
+            echo "::error::The appstore has no app with UUID $uuid yet, and a workflow can't create one. Publish the first release signed in (pebble login, then pebble publish), then tag v$VERSION."
+            exit 1
+          fi
+
+      - name: Publish to the Pebble appstore
+        if: steps.new.outputs.new == 'true'
+        # In GitHub Actions, pebble publish signs in with the workflow's OIDC token (pebble_tool
+        # commands/publish.py _github_oidc_token). It finds the app by the .pbw's UUID and adds a release,
+        # or creates the listing on the first run. The repo's screenshots replace the listing's each time.
+        run: |
+          uv tool install --python 3.13 "pebble-tool==$PEBBLE_TOOL_VERSION"
+          pebble publish --pbw pebble-round-timeline.pbw --non-interactive --is-published --no-gif-all-platforms \
+            --name "$(node -p "require('./package.json').pebble.displayName")" --version "$VERSION" \
+            --description "$(cat store/description.txt)" --source "https://github.com/$GH_REPO" \
+            --screenshots screenshots/gabbro_*.png --replace-screenshots \
+            --release-notes "https://github.com/$GH_REPO/releases/tag/v$VERSION" < /dev/null
+
+      - name: Tag it with a GitHub release
+        if: steps.new.outputs.new == 'true'
+        run: |
+          gh release create "v$VERSION" pebble-round-timeline.pbw screenshots/gabbro_*.png store/description.txt \
+            --target "$GITHUB_SHA" --latest --title "Round Timeline $VERSION" --generate-notes

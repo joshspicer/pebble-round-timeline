@@ -1,0 +1,11 @@
+Your next 12 hours, around the edge of the dial. Built for Pebble Round 2.
+
+The hour hand points at now, and the ring runs from there round to the same place 12 hours on:
+
+- The sky, outside: daylight from sunrise to sunset over a grey night, with rain and snow cut into it when they're on the way.
+- Your calendar, inside it: each event as a block for its length. What's under way and what's next are lit, and the next one turns amber in its last 15 minutes.
+- In the middle: the date, and your next event with a countdown ("14:12 in 5h 20m").
+
+White hands with black keylines read even with the backlight off. Flick your wrist twice for More Info (the first flick lights the screen, as usual): the ring brightens and the face names the event after next.
+
+Sunrise, sunset and rain come from Open-Meteo for where you are; events from your phone's calendar (Pebble app 2.0 or later, with the Calendar permission). The ring keeps moving with the phone away.
