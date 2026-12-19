@@ -21,8 +21,9 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   The other kinds: daylight alone; rain and snow by how heavy; temperature, below 10° in blues and above
   25° in yellow to red; wind by the Beaufort scale (from a moderate breeze); cloud cover by oktas (from
   scattered); the UV index in the WHO's colours (from moderate); and air quality, the US AQI in the EPA's
-  colours (from moderate). Like the calendar between events, a track is blank when there's nothing to
-  see: night, dry, mild, calm, clear, good air. More tracks move the dial in: the text and hands scale
+  colours (from moderate); and an airport's TAF as flight categories in aviationweather.gov's colours
+  (MVFR blue, IFR red, LIFR magenta). Like the calendar between events, a track is blank when there's
+  nothing to see: night, dry, mild, calm, clear, good air, VFR. More tracks move the dial in: the text and hands scale
   with it.
 - **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
   happens: sunrise and sunset, rain or snow starting, events starting, and the high and low of the next
@@ -44,7 +45,7 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`:
 
 - **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
-  each shows, and daylight colour.
+  each shows, the airport for a TAF track, and daylight colour.
 - **Icons on the ring:** sunrise and sunset, rain or snow starting, events starting, the high and low.
 - **Readability:** bright at rest, hand colour, bolder hands.
 - **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
@@ -87,9 +88,13 @@ Sources:
   Rain is any 15 minutes with 0.1 mm or more (0.5 for "steady"); snow when snowfall is at least a third of it.
 - **Air quality:** Open-Meteo's [air quality API](https://open-meteo.com/en/docs/air-quality-api),
   `hourly=us_aqi`, only while a track shows it.
+- **TAF:** the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (no key),
+  `/api/data/taf?ids=<ICAO>&format=json`, only while a track shows it (`src/pkjs/taf.js`). The track is
+  the TAF's main line (the base forecast, FM and BECMG; TEMPO and PROB are only possible), until it ends.
 
 The SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
-coffee under way, a flight this afternoon, ground school this evening, a windy afternoon and clearing cloud.
+coffee under way, a flight this afternoon, ground school this evening, a windy afternoon, clearing cloud,
+and a TAF of low cloud lifting by evening.
 
 ## Building
 

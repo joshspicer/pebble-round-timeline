@@ -1,5 +1,6 @@
 // Phone side of Round Timeline (PebbleKit JS). It gathers the day ahead (sunrise and sunset, rain, the
-// hourly weather and air quality from Open-Meteo, no key; events from the phone's calendar, sources.js),
+// hourly weather and air quality from Open-Meteo, no key; an airport's TAF from aviationweather.gov, no
+// key, taf.js; events from the phone's calendar, sources.js),
 // works out the ring's tracks (tracks.js) and icons (pins.js) as the settings say (config.js), and sends
 // them as schedules (schedule.js). Sent on start, when the calendar changes, and whenever the face asks
 // (REFRESH: as often as the settings say, with More Info, on reconnect). README.md lists every message key.
@@ -9,6 +10,7 @@ var tracks = require('./tracks');
 var pins = require('./pins');
 var demo = require('./demo');
 var config = require('./config');
+var taf = require('./taf');
 
 var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
@@ -52,8 +54,11 @@ function airURL(lat, lon) {
   return 'https://air-quality-api.open-meteo.com/v1/air-quality?' + where(lat, lon) + '&hourly=us_aqi&forecast_days=2';
 }
 
-// Open-Meteo's answers as the context tracks.js and pins.js take.
-function context(now, w, a) {
+// The airport's TAF (aviationweather.gov Data API, "TAF" endpoint; JSON, a list with one entry per TAF).
+function tafURL(id) { return 'https://aviationweather.gov/api/data/taf?ids=' + id + '&format=json'; }
+
+// The answers (Open-Meteo's weather and air, the TAF list) as the context tracks.js and pins.js take.
+function context(now, w, a, t) {
   var off = (w && w.utc_offset_seconds) || 0, ctx = { now: now, sun: [], slots: [], hourly: [], air: [] };
   if (w && w.daily) {
     (w.daily.sunrise || []).forEach(function (r, i) {
@@ -79,6 +84,7 @@ function context(now, w, a) {
     ctx.air = a.hourly.time.map(function (t, i) { return { start: unix(t, aoff), aqi: a.hourly.us_aqi[i] }; });
   }
   if (w && w.current) ctx.current = w.current.temperature_2m;
+  ctx.taf = taf.periods(t && t[0]);
   return ctx;
 }
 
@@ -132,18 +138,21 @@ function sample() {
 }
 
 function refresh() {
-  var s = config.load(), now = Date.now() / 1000;
+  var s = config.load(), now = Date.now() / 1000, kinds = config.trackKinds(s);
   if (sample()) { send(build(demo.context(now), s)); return; }
-  var done = function (w, a) {
-    last = context(Date.now() / 1000, w, a);
+  // Each answer it needs, then the day from them all; one it doesn't need is null.
+  var want = function (needed, url, done) { if (needed) get(url, done); else done(null); };
+  var done = function (w, a, t) {
+    last = context(Date.now() / 1000, w, a, t);
     last.events = sources.list();
     send(build(last, s));
   };
-  position(function (lat, lon) {
-    if (lat === null) { done(null, null); return; }
-    get(weatherURL(lat, lon), function (w) {
-      if (config.trackKinds(s).indexOf('air') < 0) { done(w, null); return; }
-      get(airURL(lat, lon), function (a) { done(w, a); });
+  want(kinds.indexOf('taf') >= 0 && s.airport, tafURL(s.airport), function (t) {
+    position(function (lat, lon) {
+      if (lat === null) { done(null, null, t); return; }
+      get(weatherURL(lat, lon), function (w) {
+        want(kinds.indexOf('air') >= 0, airURL(lat, lon), function (a) { done(w, a, t); });
+      });
     });
   });
 }

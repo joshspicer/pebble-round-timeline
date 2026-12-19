@@ -1,6 +1,6 @@
 // The settings page the Pebble app opens for the face: a data: URL, so nothing is hosted. It's drawn from
-// config.js SECTIONS: a switch is a checkbox, a choice whose options have notes is a list to tick, any other
-// choice a menu. Save returns every value through pebblejs://close#<json> (config.js save). The page sets
+// config.js SECTIONS: a switch is a checkbox, a text setting a field, a choice whose options have notes is a
+// list to tick, any other choice a menu. Save returns every value through pebblejs://close#<json> (config.js save). The page sets
 // every colour itself, following the phone's light or dark mode, because the Pebble app shows it on its own
 // background (sometimes dark).
 
@@ -21,6 +21,8 @@ var STYLE = [
   '.check{width:18px;color:var(--accent);font-weight:700}.label{padding:12px 14px 4px;font-weight:600}',
   'select{font:inherit;color:var(--accent);background:none;border:0;max-width:55%;text-align:right}',
   'input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}',
+  'input[type=text]{font:inherit;color:var(--accent);background:none;border:0;width:6em;text-align:right;',
+  'text-transform:uppercase}',
   '.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));',
   'background:var(--bg)}#save{width:100%;font:600 17px -apple-system,sans-serif;padding:14px;border:0;',
   'border-radius:12px;background:var(--accent);color:#fff}'
@@ -79,6 +81,19 @@ function pageScript(SECTIONS, S) {
     row.appendChild(box);
     group.appendChild(row);
   }
+  function field(group, s) {
+    var row = el('label', 'row'), box = el('input');
+    label(row, s.name, s.sub);
+    box.type = 'text';
+    box.value = v[s.id];
+    box.placeholder = s.placeholder || '';
+    box.autocapitalize = 'characters';
+    box.autocomplete = 'off';
+    box.spellcheck = false;
+    box.oninput = function () { v[s.id] = box.value; };
+    row.appendChild(box);
+    group.appendChild(row);
+  }
   // Settings shown only while another choice is far enough along (config.js `needs`).
   var needy = [];
   function shown() {
@@ -97,6 +112,7 @@ function pageScript(SECTIONS, S) {
       v[s.id] = S[s.id];
       var before = group.children.length;
       if (s.kind === 'switch') check(group, s);
+      else if (s.kind === 'text') field(group, s);
       else if (s.options.some(function (o) { return o.sub; })) list(group, s);
       else menu(group, s);
       if (s.needs) needy.push({ s: s, of: all[s.needs[0]], els: [].slice.call(group.children, before) });

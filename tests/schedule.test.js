@@ -127,6 +127,33 @@ test('tracks: nothing to see is a blank track, as the calendar is with no events
   tracks.KINDS.forEach(function (k) { assert.deepStrictEqual(tracks.track(k, ctx), [], k); });
 });
 
+test('TAF: flight categories along the main line, BECMG carrying on what it leaves out', function () {
+  var taf = require('../src/pkjs/taf');
+  assert.deepStrictEqual([[400, 5], [900, 5], [2000, 5], [null, 4], [null, 2.5], [null, 0.5], [null, 10]].map(function (c) {
+    return taf.category(c[0], c[1]);
+  }), ['LIFR', 'IFR', 'MVFR', 'MVFR', 'IFR', 'LIFR', 'VFR']);
+  var report = { validTimeTo: 400, fcsts: [
+    { timeFrom: 0, timeTo: 100, visib: '6+', clouds: [{ cover: 'BKN', base: 2500 }, { cover: 'FEW', base: 300 }] },
+    { timeFrom: 100, timeTo: 300, fcstChange: 'BECMG', visib: 2 },          // the ceiling carries on: IFR
+    { timeFrom: 150, timeTo: 200, fcstChange: 'TEMPO', visib: 0.5 },        // only possible: left out
+    { timeFrom: 300, timeTo: 400, fcstChange: 'FM', visib: '6+', clouds: [] }] };
+  assert.deepStrictEqual(taf.periods(report), [{ start: 0, end: 100, category: 'MVFR' },
+    { start: 100, end: 300, category: 'IFR' }, { start: 300, end: 400, category: 'VFR' }]);
+  assert.deepStrictEqual(taf.periods(undefined), []);
+  assert.deepStrictEqual(['kpae', ' sea ', 'EGLL', 'K1', 'KPAE!'].map(taf.airport), ['KPAE', 'KSEA', 'EGLL', '', '']);
+  // On the track VFR is a gap; settings clean the airport.
+  var lines = require('../src/pkjs/tracks').track('taf', { now: 0, taf: taf.periods(report) });
+  assert.deepStrictEqual(lines.map(function (l) { return l[1]; }), ['C7CB', 'E0F0', '']);
+  global.localStorage = { store: {}, getItem: function (k) { return this.store[k] || null; },
+    setItem: function (k, v) { this.store[k] = v; } };
+  var config = require('../src/pkjs/config');
+  config.save(encodeURIComponent(JSON.stringify({ airport: 'pae', track1: 'taf' })));
+  assert.strictEqual(config.load().airport, 'KPAE');
+  config.save(encodeURIComponent(JSON.stringify({ airport: 'nope!' })));
+  assert.strictEqual(config.load().airport, '');
+  delete global.localStorage;
+});
+
 test('icons: sun, rain starting, events, and the high and low', function () {
   var pins = require('../src/pkjs/pins');
   var ctx = { now: 0, rainMin: 0.1, sun: [[3600, 'Sunrise'], [7200, 'Sunset']], events: [[-60, 'Now', 600], [1800, 'Later', 2400]],

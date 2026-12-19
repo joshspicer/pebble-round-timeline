@@ -48,6 +48,9 @@ var AIR_BANDS = [{ upTo: 51, code: '' }, { upTo: 101, code: YELLOW },
   { upTo: 151, code: ORANGE }, { upTo: 201, code: RED }, { upTo: 301, code: VIOLET },
   { code: code(rgb(2, 0, 1), rgb(2, 0, 1)) }];
 
+// Flight categories (taf.js) in aviationweather.gov's colours: MVFR blue, IFR red, LIFR magenta; VFR is a gap.
+var FLIGHT = { MVFR: code(rgb(0, 1, 3), rgb(0, 2, 3)), IFR: RED, LIFR: VIOLET, VFR: '' };
+
 // Layers of intervals [{start, end, text}], the first on top, as one track's spans from..to: each piece
 // takes the top layer under it; neighbours of one colour join.
 function overlay(layers, from, to) {
@@ -102,10 +105,11 @@ function steps(rows, key, step, bands) {
   });
 }
 
-// Each kind shows only what's worth a look; the rest (night, mild, calm, clear, good air) is a gap, as a
+// Each kind shows only what's worth a look; the rest (night, mild, calm, clear, good air, VFR) is a gap, as a
 // calendar track is between events.
 // ctx: { now, theme, rainMin, sun: [[t, 'Sunrise'|'Sunset']], slots: [{start, mm, snowCm}],
-//        hourly: [{start, temp, wind, cloud, uv}], air: [{start, aqi}], events: [[start, title, end]] }
+//        hourly: [{start, temp, wind, cloud, uv}], air: [{start, aqi}], events: [[start, title, end]],
+//        taf: [{start, end, category}] }
 var KINDS = {
   sky: function (ctx) {
     return [rainSpells(ctx), paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber)];
@@ -122,7 +126,10 @@ var KINDS = {
   wind: function (ctx) { return [steps(ctx.hourly, 'wind', 3600, WIND_BANDS)]; },
   clouds: function (ctx) { return [steps(ctx.hourly, 'cloud', 3600, CLOUD_BANDS)]; },
   uv: function (ctx) { return [steps(ctx.hourly, 'uv', 3600, UV_BANDS)]; },
-  air: function (ctx) { return [steps(ctx.air, 'aqi', 3600, AIR_BANDS)]; }
+  air: function (ctx) { return [steps(ctx.air, 'aqi', 3600, AIR_BANDS)]; },
+  taf: function (ctx) {
+    return [(ctx.taf || []).map(function (p) { return { start: p.start, end: p.end, text: FLIGHT[p.category] || '' }; })];
+  }
 };
 
 // One track's schedule lines, for its kind (config.js track choices).

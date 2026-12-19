@@ -6,8 +6,10 @@
 // OPTIONS, one field each in the order listed (src/c/options.h has the same fields and choices in the same
 // order; tests/schedule.test.js checks they match). A choice's first option is its default unless `def`
 // says otherwise. `phone: true` settings stay on the phone. `needs: [id, n]` shows a setting only while
-// choice `id` is at its nth option or later (a track past the count is hidden).
+// choice `id` is at its nth option or later (a track past the count is hidden). A text setting is cleaned
+// by its `clean` (empty if it isn't valid).
 var page = require('./settings_page');
+var taf = require('./taf');
 
 var KEY = 'round-timeline-settings';
 
@@ -26,10 +28,16 @@ function toggle(id, name, sub, def, extra) {
   return s;
 }
 
+function text(id, name, sub, clean, extra) {
+  var s = { id: id, kind: 'text', name: name, sub: sub, def: '', clean: clean };
+  for (var k in extra) s[k] = extra[k];
+  return s;
+}
+
 // What a track can show (tracks.js KINDS).
 var KINDS = [['sky', 'Sky and rain'], ['daylight', 'Daylight'], ['rain', 'Rain and snow'], ['calendar', 'Calendar'],
   ['temperature', 'Temperature'], ['wind', 'Wind'], ['clouds', 'Cloud cover'], ['uv', 'UV index'],
-  ['air', 'Air quality']];
+  ['air', 'Air quality'], ['taf', 'Airport TAF']];
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
 function trackSetting(i) {
@@ -45,6 +53,8 @@ var SECTIONS = [
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
       { def: 'two', sub: 'More tracks make the dial inside a little smaller' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
+    text('airport', 'Airport', 'For an Airport TAF track: its ICAO code, such as KPAE', taf.airport,
+      { phone: true, placeholder: 'ICAO' }),
     choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
   { title: 'Icons on the ring', settings: [
     toggle('pin_sun', 'Sunrise and sunset', '', true, { phone: true }),
@@ -99,13 +109,18 @@ function width(s) {
 }
 
 function valid(s, v) {
-  return s.kind === 'switch' ? typeof v === 'boolean' : s.options.some(function (o) { return o.id === v; });
+  if (s.kind === 'switch') return typeof v === 'boolean';
+  if (s.kind === 'text') return typeof v === 'string';
+  return s.options.some(function (o) { return o.id === v; });
 }
 
-// Anything missing or unknown goes back to its default.
+// Anything missing or unknown goes back to its default; text is cleaned.
 function checked(v) {
   var out = {};
-  ALL.forEach(function (s) { out[s.id] = v && valid(s, v[s.id]) ? v[s.id] : s.def; });
+  ALL.forEach(function (s) {
+    var x = v && valid(s, v[s.id]) ? v[s.id] : s.def;
+    out[s.id] = s.kind === 'text' ? s.clean(x) : x;
+  });
   return out;
 }
 

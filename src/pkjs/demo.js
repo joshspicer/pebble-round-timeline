@@ -1,6 +1,8 @@
 // Sample data for screenshots and the emulator: a December day with rain falling now, a coffee under way,
-// a flight this afternoon and ground school this evening, a windy afternoon and a clearing sky. It goes
-// through the same tracks and icons as the real thing (index.js build).
+// a flight this afternoon and ground school this evening, a windy afternoon and a clearing sky, and a TAF
+// of low cloud lifting by evening. It goes through the same tracks and icons as the real thing (index.js
+// build).
+var taf = require('./taf');
 
 // The local time `hours` from today's midnight, in the phone's zone.
 function at(now, hours) {
@@ -26,8 +28,16 @@ function context(now) {
       uv: local >= 11 && local <= 13 ? 3 : 1 });
     air.push({ start: t2, aqi: 30 + (local >= 16 && local <= 19 ? 40 : 0) });
   }
+  // MVFR under a 2,500 ft ceiling, IFR at 800 ft from 1h 30m, becoming MVFR at 3h 30m, VFR from 5h.
+  var from = Math.floor(now / 3600) * 3600 - 3600, ovc = function (ft) { return [{ cover: 'OVC', base: ft }]; };
+  var report = { validTimeTo: from + 24 * 3600, fcsts: [
+    { timeFrom: from, timeTo: now + 5400, visib: '6+', clouds: ovc(2500) },
+    { timeFrom: now + 5400, timeTo: now + 12600, fcstChange: 'FM', visib: 4, clouds: ovc(800) },
+    { timeFrom: now + 12600, timeTo: now + 14400, fcstChange: 'BECMG', clouds: ovc(2000) },
+    { timeFrom: now + 14400, timeTo: now + 18000, fcstChange: 'TEMPO', visib: 2, clouds: ovc(600) },
+    { timeFrom: now + 18000, timeTo: from + 24 * 3600, fcstChange: 'FM', visib: '6+', clouds: [{ cover: 'SCT', base: 4000 }] }] };
   return {
-    now: now, sun: sun.filter(function (e) { return e[0] > now; }), slots: slots, hourly: hourly, air: air,
+    now: now, taf: taf.periods(report), sun: sun.filter(function (e) { return e[0] > now; }), slots: slots, hourly: hourly, air: air,
     current: 6,
     events: [[now - 1200, 'Coffee with Sam', now + 1500], [now + 5 * 3600 + 1200, 'Flight to Boise', now + 6 * 3600 + 3000],
       [now + 9 * 3600 + 1800, 'Ground school', now + 11 * 3600 + 1800]]
