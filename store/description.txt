@@ -13,4 +13,4 @@ White hands with black keylines read even with the backlight off. Flick your wri
 
 Make it yours in the settings: a look-ahead ring of just the next 6 hours, daylight in amber, green or rose, bright at rest for reading without the backlight, bolder or coloured hands, track guides, hour marks, the date's format, the second hand, the gesture, and buzzes before events, on the hour or when your phone disconnects (never in Quiet Time).
 
-The weather and air quality come from Open-Meteo for where you are, and TAFs from aviationweather.gov; events from your phone's calendar (Pebble app 2.0 or later, with the Calendar permission). The ring keeps moving with the phone away.
+The weather and air quality come from Open-Meteo for where you are, and TAFs from aviationweather.gov; events from your phone's calendar (Pebble app 2.0 or later, with the Calendar permission). The ring keeps moving with the phone away or out of signal.

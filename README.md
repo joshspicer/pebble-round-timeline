@@ -95,7 +95,12 @@ Sources:
   `/api/data/metar` and `/api/data/taf` with `ids=<ICAO>&format=json`, only while a track shows them
   (`src/pkjs/taf.js`). The track is the METAR's category for an hour from its observation (routine
   METARs are hourly), then the TAF's main line (the base forecast, FM and BECMG; TEMPO and PROB are only
-  possible) until it ends. A METAR over an hour old has dropped off, so the TAF shows.
+  possible) until it ends. A BECMG change comes some time in its window, so the worse of before and after
+  stands until the window ends. A METAR over an hour old has dropped off, so the TAF shows.
+
+All of them are asked for at once. When one doesn't answer (no signal, a server down), the last answer
+from the same address stands in for up to a day (kept in the phone's localStorage), so the ring keeps
+what it had rather than going blank; the tracks start from now whatever time it came.
 
 The SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
 coffee under way, a flight this afternoon, ground school this evening, a windy afternoon, clearing cloud,

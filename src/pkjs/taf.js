@@ -36,20 +36,34 @@ function miles(visib) {
   return isNaN(v) ? null : v;
 }
 
+// The worse of two categories.
+function worse(a, b) { return CATEGORIES.indexOf(a) > CATEGORIES.indexOf(b) ? a : b; }
+
+// Adds a period, joining it to the last when they meet with one category.
+function add(out, start, end, cat) {
+  var last = out[out.length - 1];
+  if (end <= start) return;
+  if (last && last.end === start && last.category === cat) last.end = end;
+  else out.push({ start: start, end: end, category: cat });
+}
+
 // The TAF's main line (the base forecast, FM and BECMG; not TEMPO or PROB, which are only possible) as
 // [{start, end, category}] until the TAF ends. A BECMG group lists only what changes, so what it leaves out
-// carries on from before it.
+// carries on from before it; and the change comes "at an unspecified time during this period" (WMO-No. 306,
+// FM 51 TAF), so until its timeTo the worse of before and after stands.
 function periods(taf) {
   if (!taf || !taf.fcsts) return [];
   var main = taf.fcsts.filter(function (p) { return ['FM', 'BECMG', null, undefined, ''].indexOf(p.fcstChange) >= 0; })
     .sort(function (a, b) { return a.timeFrom - b.timeFrom; });
   var clouds = [], vis = null, out = [];
   main.forEach(function (p, i) {
-    var becmg = p.fcstChange === 'BECMG';
+    var becmg = p.fcstChange === 'BECMG', before = out.length ? out[out.length - 1].category : null;
     if (!becmg || (p.clouds && p.clouds.length)) clouds = p.clouds || [];
     if (!becmg || miles(p.visib) !== null) vis = miles(p.visib);
-    var end = i + 1 < main.length ? main[i + 1].timeFrom : taf.validTimeTo || p.timeTo;
-    if (end > p.timeFrom) out.push({ start: p.timeFrom, end: end, category: category(ceiling(clouds), vis) });
+    var cat = category(ceiling(clouds), vis), end = i + 1 < main.length ? main[i + 1].timeFrom : taf.validTimeTo || p.timeTo;
+    var settled = becmg && before ? Math.min(Math.max(p.timeTo || p.timeFrom, p.timeFrom), end) : p.timeFrom;
+    add(out, p.timeFrom, settled, before && worse(before, cat));
+    add(out, settled, end, cat);
   });
   return out;
 }
@@ -66,7 +80,7 @@ function timeline(metar, taf) {
   var now = observed(metar), out = now ? [now] : [];
   periods(taf).forEach(function (p) {
     var start = now ? Math.max(p.start, now.end) : p.start;
-    if (p.end > start) out.push({ start: start, end: p.end, category: p.category });
+    add(out, start, p.end, p.category);
   });
   return out;
 }

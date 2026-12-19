@@ -16,6 +16,7 @@ var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
 var RAIN_MM = { any: 0.1, steady: 0.5 }; // config.js "rain": mm in 15 minutes that count
 var POSITION = 'position'; // localStorage: the last position the phone gave, for when it won't
+var KEPT_FOR = 24 * 3600;  // a kept answer stands in this long (tracks.js SPAN: what's past is cut off)
 
 var last = null; // the last day gathered, so a calendar change can be sent with the weather it had
 
@@ -23,13 +24,28 @@ function get(url, done) {
   var x = new XMLHttpRequest();
   x.open('GET', url, true);
   x.timeout = 20000;
-  x.onload = function () {
-    var body = null;
-    try { body = x.status === 200 && x.responseText ? JSON.parse(x.responseText) : null; } catch (e) { body = null; }
-    done(body);
-  };
+  x.onload = function () { done(x.status === 200 ? x.responseText : null); };
   x.onerror = x.ontimeout = function () { done(null); };
   x.send();
+}
+
+function parse(text) {
+  try { return text ? JSON.parse(text) : null; } catch (e) { return null; }
+}
+
+// `url`'s answer, kept in localStorage under `name`; when one doesn't come (no signal, a server down) the
+// last kept for the same URL stands in for a day, so the ring keeps what it had rather than going blank.
+function answer(name, url, done) {
+  get(url, function (text) {
+    var body = parse(text), now = Date.now() / 1000;
+    if (body) {
+      localStorage.setItem(name, JSON.stringify({ url: url, at: now, text: text }));
+      done(body);
+      return;
+    }
+    var kept = parse(localStorage.getItem(name));
+    done(kept && kept.url === url && now - kept.at < KEPT_FOR ? parse(kept.text) : null);
+  });
 }
 
 // Open-Meteo gives local times ("2026-12-16T14:15") plus utc_offset_seconds for the place.
@@ -143,28 +159,31 @@ function sample() {
   return config.load().sample || !!(w && /^qemu/.test(w.model || ''));
 }
 
+// Every answer it needs at once, then the day from them all; one it doesn't need stays null.
 function refresh() {
-  var s = config.load(), now = Date.now() / 1000, kinds = config.trackKinds(s);
-  if (sample()) { send(build(demo.context(now), s)); return; }
-  // Each answer it needs, then the day from them all; one it doesn't need is null.
-  var want = function (needed, url, done) { if (needed) get(url, done); else done(null); };
-  var airport = {}, done = function (w, a) {
-    last = context(Date.now() / 1000, w, a, airport);
+  var s = config.load(), kinds = config.trackKinds(s);
+  if (sample()) { send(build(demo.context(Date.now() / 1000), s)); return; }
+  var got = {}, waiting = 1;
+  var settle = function () {
+    if (--waiting) return;
+    last = context(Date.now() / 1000, got.weather, got.air, { metar: got.metar, taf: got.taf });
     last.events = sources.list();
     send(build(last, s));
   };
-  var reports = kinds.indexOf('taf') >= 0 && s.airport;
-  want(reports, reportURL('metar', s.airport), function (m) {
-    want(reports, reportURL('taf', s.airport), function (t) {
-      airport = { metar: m, taf: t };
-      position(function (lat, lon) {
-        if (lat === null) { done(null, null); return; }
-        get(weatherURL(lat, lon), function (w) {
-          want(kinds.indexOf('air') >= 0, airURL(lat, lon), function (a) { done(w, a); });
-        });
-      });
-    });
+  var ask = function (name, url) { waiting++; answer(name, url, function (b) { got[name] = b; settle(); }); };
+  if (kinds.indexOf('taf') >= 0 && s.airport) {
+    ask('metar', reportURL('metar', s.airport));
+    ask('taf', reportURL('taf', s.airport));
+  }
+  waiting++;
+  position(function (lat, lon) {
+    if (lat !== null) {
+      ask('weather', weatherURL(lat, lon));
+      if (kinds.indexOf('air') >= 0) ask('air', airURL(lat, lon));
+    }
+    settle();
   });
+  settle();
 }
 
 // The calendar pushes its changes. With a day already gathered, everything goes again with the new events;

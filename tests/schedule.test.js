@@ -140,6 +140,11 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   assert.deepStrictEqual(taf.periods(report), [{ start: 0, end: 100, category: 'MVFR' },
     { start: 100, end: 300, category: 'IFR' }, { start: 300, end: 400, category: 'VFR' }]);
   assert.deepStrictEqual(taf.periods(undefined), []);
+  // A BECMG group's change comes some time in its window: the worse of before and after until it ends.
+  assert.deepStrictEqual(taf.periods({ validTimeTo: 300, fcsts: [
+    { timeFrom: 0, timeTo: 300, visib: 2, clouds: [] },
+    { timeFrom: 100, timeTo: 200, fcstChange: 'BECMG', visib: '6+' }] }),
+  [{ start: 0, end: 200, category: 'IFR' }, { start: 200, end: 300, category: 'VFR' }]);
   // The METAR's hour comes first, its category given or worked out; the TAF carries on after it.
   assert.deepStrictEqual(taf.timeline({ obsTime: 50, fltCat: 'LIFR' }, report).map(function (p) {
     return [p.start, p.end, p.category];
