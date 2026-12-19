@@ -79,18 +79,32 @@ function pageScript(SECTIONS, S) {
     row.appendChild(box);
     group.appendChild(row);
   }
+  // Settings shown only while another choice is far enough along (config.js `needs`).
+  var needy = [];
+  function shown() {
+    needy.forEach(function (n) {
+      var on = n.of.options.map(function (o) { return o.id; }).indexOf(v[n.s.needs[0]]) >= n.s.needs[1];
+      n.els.forEach(function (e) { e.style.display = on ? '' : 'none'; });
+    });
+  }
+  var all = {};
+  SECTIONS.forEach(function (sec) { sec.settings.forEach(function (s) { all[s.id] = s; }); });
   var root = document.getElementById('settings');
   SECTIONS.forEach(function (sec) {
     root.appendChild(el('h2', '', sec.title));
     var group = el('div', 'group');
     sec.settings.forEach(function (s) {
       v[s.id] = S[s.id];
+      var before = group.children.length;
       if (s.kind === 'switch') check(group, s);
       else if (s.options.some(function (o) { return o.sub; })) list(group, s);
       else menu(group, s);
+      if (s.needs) needy.push({ s: s, of: all[s.needs[0]], els: [].slice.call(group.children, before) });
     });
     root.appendChild(group);
   });
+  root.addEventListener('change', shown);
+  shown();
   document.getElementById('save').onclick = function () {
     location.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(v));
   };

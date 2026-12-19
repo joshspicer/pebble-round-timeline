@@ -9,6 +9,8 @@
 #define MARK_GAP 4       // between the ring and the marks
 #define MARK_LEN 4
 #define MAJOR_LEN 9
+// The hands' lengths with two tracks (ring_inner() 115); they scale with the dial.
+#define DESIGN_INNER 115
 #define HOUR_LEN 60
 #define MINUTE_LEN 92
 #define SECOND_LEN 100
@@ -56,10 +58,13 @@ void dial_hands(GContext *ctx, GRect bounds, const struct tm *t, bool seconds) {
   int32_t minute = TRIG_MAX_ANGLE * (t->tm_min * 60 + t->tm_sec) / 3600;
   int32_t hour = TRIG_MAX_ANGLE * ((t->tm_hour % 12) * 60 + t->tm_min) / 720;
   GColor color = kHands[opt(OPT_HANDS) % ARRAY_LENGTH(kHands)];
+  int inner = ring_inner();
   int extra = opt(OPT_BOLD) ? BOLD_EXTRA : 0;
-  hand(ctx, c, hour, 0, HOUR_LEN, HOUR_W + extra, color);
-  hand(ctx, c, minute, 0, MINUTE_LEN, MINUTE_W + extra, color);
-  if (seconds) hand(ctx, c, TRIG_MAX_ANGLE * t->tm_sec / 60, -SECOND_TAIL, SECOND_LEN, SECOND_W, GColorRed);
+  hand(ctx, c, hour, 0, HOUR_LEN * inner / DESIGN_INNER, HOUR_W + extra, color);
+  hand(ctx, c, minute, 0, MINUTE_LEN * inner / DESIGN_INNER, MINUTE_W + extra, color);
+  if (seconds) {
+    hand(ctx, c, TRIG_MAX_ANGLE * t->tm_sec / 60, -SECOND_TAIL, SECOND_LEN * inner / DESIGN_INNER, SECOND_W, GColorRed);
+  }
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_circle(ctx, c, HUB_R + KEYLINE);
   graphics_context_set_fill_color(ctx, seconds ? GColorRed : color);

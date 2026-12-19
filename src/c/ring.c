@@ -1,50 +1,49 @@
 #include "ring.h"
 #include "data.h"
 #include "options.h"
+#include <string.h>
 
-// The ring is two lanes at the edge of the 260 × 260 screen, both on the 12-hour dial, from now (where the
-// hour hand points) round to the same place 12 hours on:
-//   the sky, outside: night as a grey track, daylight warm over it, rain and snow cut into it;
-//   the calendar, inside it: each event a block for its length, the next one lit, amber when it's close.
+// The ring is 1 to 4 tracks at the edge of the 260 × 260 screen, all on the 12-hour dial, from now (where
+// the hour hand points) round to the same place 12 hours on. What a track shows is the phone's
+// (pkjs/tracks.js): its spans carry their colours, at rest and lit, as two GColor8 bytes in hex. A
+// calendar track's blocks ("e") are coloured here instead, since what's next changes with the time: what's
+// under way and the next to start are lit, later ones dim, and the next turns the theme's accent close to.
 // A black notch at now marks where the 12 hours start and end. The look-ahead style keeps only the next
 // 6 hours, each 2 thinner than the last, so what's soon stands out and the rest tapers away. It tapers
-// rather than fades: a colour a step darker is near black on the reflective screen, with no backlight. Either
-// lane can be turned off. Arcs are graphics_fill_radial (pebble.h), angles TRIG_MAX_ANGLE a turn from
-// 12 o'clock. At rest the colours are mid-tones, so the hands read first; lit (More Info, or the "Bright at
-// rest" setting) they're at full brightness. Colour names are the SDK's (gcolor_definitions.h).
+// rather than fades: a colour a step darker is near black on the reflective screen, with no backlight.
+// Arcs are graphics_fill_radial (pebble.h), angles TRIG_MAX_ANGLE a turn from 12 o'clock. At rest the
+// colours are mid-tones, so the hands read first; lit (More Info, or "Bright at rest") they're at full
+// brightness. Colour names are the SDK's (gcolor_definitions.h).
 #define AHEAD (12 * 3600)
-#define SKY_W 7          // the sky lane, in from the edge
-#define LANE_GAP 3       // black between the lanes
-#define CAL_W 5          // the calendar lane
+#define OUTER_W 7        // the outside track
+#define TRACK_W 5        // each track inside it
+#define TRACK_GAP 3      // black between tracks
 #define NOTCH_DEG 3      // the black notch at now, degrees wide
 #define CUT_DEG 1        // the black cut where one event block meets the next
 #define POINTER 8        // the hour pointer's depth, in from the ring's inner edge
-#define SOON (15 * 60)   // the next event's block turns amber this close
-#define MAX_SPANS 10
+#define SOON (15 * 60)   // the next event's block turns the accent colour this close
+#define MAX_SPANS 16
 #define FADE_STEP (2 * 3600) // look-ahead: each this long thinner ...
 #define FADE_STEPS 3         // ... and gone after this many
 #define TAPER 2              // px thinner a step
 
-typedef struct { GColor night, rain, snow, next, later; } RingColors;
-typedef struct { GColor day, accent; } ThemeColors; // daylight; the pointer and an event that's close
+typedef struct { GColor next, later; } CalendarColors;
+static const CalendarColors kRest = { { .argb = GColorLightGrayARGB8 }, { .argb = GColorDarkGrayARGB8 } };
+static const CalendarColors kLit = { { .argb = GColorWhiteARGB8 }, { .argb = GColorLightGrayARGB8 } };
+// The pointer, and an event that's close, by Theme (options.h).
+static const GColor8 kAccent[] = {
+  [THEME_AMBER] = { .argb = GColorChromeYellowARGB8 },
+  [THEME_GREEN] = { .argb = GColorSpringBudARGB8 },
+  [THEME_ROSE] = { .argb = GColorMelonARGB8 },
+};
 
-static const RingColors kRest = {
-  { .argb = GColorDarkGrayARGB8 }, { .argb = GColorCobaltBlueARGB8 }, { .argb = GColorLightGrayARGB8 },
-  { .argb = GColorLightGrayARGB8 }, { .argb = GColorDarkGrayARGB8 },
-};
-static const RingColors kLit = {
-  { .argb = GColorDarkGrayARGB8 }, { .argb = GColorPictonBlueARGB8 }, { .argb = GColorWhiteARGB8 },
-  { .argb = GColorWhiteARGB8 }, { .argb = GColorLightGrayARGB8 },
-};
-// By Theme (options.h), at rest and lit.
-static const ThemeColors kThemes[][2] = {
-  [THEME_AMBER] = { { { .argb = GColorWindsorTanARGB8 }, { .argb = GColorChromeYellowARGB8 } },
-                    { { .argb = GColorChromeYellowARGB8 }, { .argb = GColorChromeYellowARGB8 } } },
-  [THEME_GREEN] = { { { .argb = GColorIslamicGreenARGB8 }, { .argb = GColorSpringBudARGB8 } },
-                    { { .argb = GColorScreaminGreenARGB8 }, { .argb = GColorSpringBudARGB8 } } },
-  [THEME_ROSE] = { { { .argb = GColorRoseValeARGB8 }, { .argb = GColorMelonARGB8 } },
-                   { { .argb = GColorMelonARGB8 }, { .argb = GColorMelonARGB8 } } },
-};
+static int tracks(void) { return opt(OPT_TRACKS) + 1; }
+static int track_w(int i) { return i ? TRACK_W : OUTER_W; }
+static int track_inset(int i) {
+  int inset = 0;
+  for (int k = 0; k < i; k++) inset += track_w(k) + TRACK_GAP;
+  return inset;
+}
 
 int32_t ring_angle(time_t t) {
   struct tm *tm = localtime(&t);
@@ -52,11 +51,11 @@ int32_t ring_angle(time_t t) {
   return (int32_t)((int64_t)TRIG_MAX_ANGLE * secs / (12 * 3600));
 }
 
-int ring_inner(void) { return PBL_DISPLAY_WIDTH / 2 - SKY_W - LANE_GAP - CAL_W; }
+int ring_inner(void) { return PBL_DISPLAY_WIDTH / 2 - track_inset(tracks() - 1) - track_w(tracks() - 1); }
 
 static bool s_ahead; // this draw is the look-ahead style
 
-// An arc of a lane from t0 to t1 (arc clips them). `inset` is the lane's outer edge, px in.
+// An arc from t0 to t1 (arc clips them). `inset` is the track's outer edge, px in.
 static void span_arc(GContext *ctx, GRect b, time_t t0, time_t t1, int inset, int width, GColor c) {
   int32_t a0 = ring_angle(t0), a1 = a0 + (int32_t)((int64_t)TRIG_MAX_ANGLE * (t1 - t0) / AHEAD);
   GRect r = grect_inset(b, GEdgeInsets(inset));
@@ -81,38 +80,40 @@ static void arc(GContext *ctx, GRect b, time_t now, time_t t0, time_t t1, int in
   }
 }
 
-// A black cut across the lanes, `deg` degrees wide, centred on t.
+// A black cut across the tracks, `deg` degrees wide, centred on t.
 static void cut(GContext *ctx, GRect b, time_t t, int deg, int from, int width) {
   int32_t a = ring_angle(t), half = DEG_TO_TRIGANGLE(deg) / 2;
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_radial(ctx, grect_inset(b, GEdgeInsets(from)), GOvalScaleModeFitCircle, width, a - half, a + half);
 }
 
-static void sky(GContext *ctx, GRect b, time_t now, const RingColors *c, const ThemeColors *t) {
-  arc(ctx, b, now, now, now + AHEAD, 0, SKY_W, c->night);
-  // Daylight from each sunrise to the sunset after it: if the next sunset comes first, it's day now.
-  time_t rise, set;
-  data_next_sun(now, &rise, &set);
-  if (set && (!rise || set < rise)) arc(ctx, b, now, now, set, 0, SKY_W, t->day);
-  if (rise) arc(ctx, b, now, rise, set > rise ? set : rise + AHEAD, 0, SKY_W, t->day);
-  Span s[MAX_SPANS];
-  int n = data_spans(SLOT_RAIN, now, now + AHEAD, s, MAX_SPANS);
-  for (int i = 0; i < n; i++) {
-    arc(ctx, b, now, s[i].from, s[i].to, 0, SKY_W, s[i].text[0] == 's' ? c->snow : c->rain);
-  }
+static int hex_digit(char c) { return c >= 'A' ? (c - 'A' + 10) & 15 : (c - '0') & 15; }
+
+// A span's colour: its rest or lit byte ("E4F8"); false if it isn't a colour.
+static bool span_color(const char *text, bool lit, GColor *out) {
+  if (strlen(text) < 4) return false;
+  const char *h = text + (lit ? 2 : 0);
+  *out = (GColor){ .argb = (uint8_t)(hex_digit(h[0]) << 4 | hex_digit(h[1])) };
+  return true;
 }
 
-static void calendar(GContext *ctx, GRect b, time_t now, const RingColors *c, const ThemeColors *t) {
-  int inset = SKY_W + LANE_GAP;
+static void track(GContext *ctx, GRect b, time_t now, int i, bool lit, GColor accent) {
+  const CalendarColors *c = lit ? &kLit : &kRest;
+  int inset = track_inset(i), w = track_w(i);
   Span s[MAX_SPANS];
-  int n = data_spans(SLOT_BUSY, now, now + AHEAD, s, MAX_SPANS);
-  bool next_lit = false; // what's under way, and the next to start (the one the face names), are lit
-  for (int i = 0; i < n; i++) {
-    bool ahead = s[i].from > now, lit = !ahead || !next_lit;
-    if (ahead && lit) next_lit = true;
-    GColor col = !lit ? c->later : ahead && s[i].from - now <= SOON ? t->accent : c->next;
-    arc(ctx, b, now, s[i].from, s[i].to, inset, CAL_W, col);
-    if (ahead) cut(ctx, b, s[i].from, CUT_DEG, inset, CAL_W);
+  int n = data_spans(SLOT_TRACK0 + i, now, now + AHEAD, s, MAX_SPANS);
+  bool next_lit = false;
+  for (int k = 0; k < n; k++) {
+    GColor col;
+    if (s[k].text[0] == 'e' && !s[k].text[1]) { // a calendar block
+      bool ahead = s[k].from > now, on = !ahead || !next_lit;
+      if (ahead && on) next_lit = true;
+      col = !on ? c->later : ahead && s[k].from - now <= SOON ? accent : c->next;
+      arc(ctx, b, now, s[k].from, s[k].to, inset, w, col);
+      if (ahead) cut(ctx, b, s[k].from, CUT_DEG, inset, w);
+    } else if (span_color(s[k].text, lit, &col)) {
+      arc(ctx, b, now, s[k].from, s[k].to, inset, w, col);
+    }
   }
 }
 
@@ -133,12 +134,13 @@ static void pointer(GContext *ctx, GRect b, time_t now, GColor color) {
   gpath_destroy(path);
 }
 
+GColor ring_accent(void) { return kAccent[opt(OPT_THEME) % ARRAY_LENGTH(kAccent)]; }
+
+time_t ring_ahead(void) { return opt(OPT_RING) == RING_AHEAD ? FADE_STEP * FADE_STEPS : AHEAD; }
+
 void ring_draw(GContext *ctx, GRect bounds, time_t now, bool lit) {
-  const RingColors *c = lit ? &kLit : &kRest;
-  const ThemeColors *t = &kThemes[opt(OPT_THEME) % ARRAY_LENGTH(kThemes)][lit];
   s_ahead = opt(OPT_RING) == RING_AHEAD;
-  if (opt(OPT_SKY)) sky(ctx, bounds, now, c, t);
-  if (opt(OPT_CALENDAR)) calendar(ctx, bounds, now, c, t);
-  cut(ctx, bounds, now, NOTCH_DEG, 0, SKY_W + LANE_GAP + CAL_W);
-  pointer(ctx, bounds, now, t->accent);
+  for (int i = 0; i < tracks(); i++) track(ctx, bounds, now, i, lit, ring_accent());
+  cut(ctx, bounds, now, NOTCH_DEG, 0, PBL_DISPLAY_WIDTH / 2 - ring_inner());
+  pointer(ctx, bounds, now, ring_accent());
 }

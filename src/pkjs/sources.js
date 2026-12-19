@@ -5,7 +5,7 @@
 //   calendar/event   the ring's events (needs the Calendar permission; the next 10 by default)
 // Property shapes as the SDK emulator's model of the Pebble app serves them (pypkjs/plugins/builtin.py):
 //   calendar/event   name {shortText}, starts_at and ends_at {timestamp: {value: epoch s}}, all_day {boolean: {value}}
-// Older Pebble apps don't have subscribeToSource: then nothing here runs and the calendar lane stays empty.
+// Older Pebble apps don't have subscribeToSource: then nothing here runs and the calendar track stays empty.
 var schedule = require('./schedule');
 
 var EVENT_TITLE = 36;   // characters kept per title: the watch cuts it to fit ("…"); values must fit 255 bytes
@@ -38,11 +38,11 @@ function subscribe(onChange) {
   return true;
 }
 
-// For the watch: the titles of events still to start (EVENTS) and every event's block (BUSY); null while
-// the source hasn't answered.
+// For the watch: the titles of events still to start (EVENTS); null while the source hasn't answered.
 function eventsText(now) {
   return state.events ? schedule.encode(state.events.filter(function (e) { return e[0] > now; })) : null;
 }
-function busyText() { return state.events ? schedule.encode(schedule.busy(state.events)) : null; }
+// The events [start, title, end] for the tracks and icons; null while the source hasn't answered.
+function list() { return state.events; }
 
-module.exports = { subscribe: subscribe, eventsText: eventsText, busyText: busyText, events: events };
+module.exports = { subscribe: subscribe, eventsText: eventsText, list: list, events: events };

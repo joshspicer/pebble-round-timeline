@@ -6,17 +6,27 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 
 ![Today](screenshots/gabbro_1_today.png) ![More Info](screenshots/gabbro_2_more_info.png)
 ![Look-ahead](screenshots/gabbro_3_look_ahead.png) ![Bright at rest, bolder hands](screenshots/gabbro_4_bright.png)
+![Four tracks](screenshots/gabbro_5_four_tracks.png)
 
 ## Design
 
-- **The ring is two lanes** on the 12-hour dial (`src/c/ring.c`):
-  - **the sky**, outside: night as a grey track, daylight warm over it from sunrise to sunset, and rain
+- **The ring is 1 to 4 tracks** on the 12-hour dial (`src/c/ring.c`), each showing one kind of data
+  (`src/pkjs/tracks.js`). By default, two:
+  - **sky and rain**, outside: night as a grey track, daylight over it from sunrise to sunset, and rain
     (blue) or snow (white) cut into it;
   - **your calendar**, inside it: each event a block for its length, with a black cut where one meets the
     next. What's under way and the next event (the one the face names) are lit, later ones dim, and the
-    next turns amber in its last 15 minutes.
-- **Now** is where the hour hand points, marked by an amber pointer at the ring's inner edge and a black
-  notch through both lanes, where the 12 hours start and end.
+    next turns the accent colour in its last 15 minutes.
+
+  The other kinds: daylight alone; rain and snow by how heavy; temperature, cold blue to hot red; wind by
+  the Beaufort scale (from a moderate breeze); cloud cover by oktas (from scattered); the UV index in the
+  WHO's colours (from moderate); and air quality, the US AQI in the EPA's colours. More tracks move the dial
+  in: the text and hands scale with it.
+- **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
+  happens: sunrise and sunset, rain or snow starting, events starting, and the high and low of the next
+  12 hours. Each can be turned off.
+- **Now** is where the hour hand points, marked by a pointer at the ring's inner edge and a black notch
+  through every track, where the 12 hours start and end.
 - **The middle** has the date above the hub and the next event below it: "14:12 in 5h 20m" over its title
   (today), or "SUN 09:30" (later), within 12 hours.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
@@ -31,8 +41,9 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 
 The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`:
 
-- **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), daylight colour, and
-  either lane off.
+- **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
+  each shows, and daylight colour.
+- **Icons on the ring:** sunrise and sunset, rain or snow starting, events starting, the high and low.
 - **Readability:** bright at rest, hand colour, bolder hands.
 - **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
 - **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
@@ -55,9 +66,9 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | Key | Content |
 |---|---|
 | `EVENTS` | events still to start, `start\ttitle`, soonest first: the middle's next event |
-| `BUSY` | the calendar lane: `start\te` for each block, `end\t` after it; overlapping events join into one |
-| `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset` |
-| `RAIN` | the sky lane's rain: `start\train` or `start\tsnow`, then `end\t` |
+| `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset`: the weather line |
+| `TRACK0`…`TRACK3` | the tracks, outside in: spans whose text is the colour at rest and lit, two GColor8 bytes in hex (`E4F8`), or `e` for a calendar block, which the watch colours itself |
+| `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low |
 | `TEMP` | the temperature, `0\t43°`, then `fetched+3h\t` so an old one disappears |
 | `OPTIONS` | the watch's settings (above) |
 | `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
@@ -66,14 +77,17 @@ Sources:
 
 - **Calendar:** the Pebble app's `calendar/event` plugin source (Pebble app 2.0, `Pebble.subscribeToSource`,
   `src/pkjs/sources.js`), which pushes changes. It needs the `Calendar` permission, which is optional;
-  without it, the calendar lane stays empty. Pebble apps older than 2.0 don't have the call.
-- **Sunrise, sunset and rain:** [Open-Meteo](https://open-meteo.com/en/docs) (no key) for the phone's
-  position (or the last one it gave): `daily=sunrise,sunset` and `minutely_15=precipitation,snowfall` for
-  the ring's 12 hours, and `current=temperature_2m`. Rain is any 15 minutes with 0.1 mm or more (0.5 for
-  "steady"); snow when snowfall is at least a third of it.
+  without it, a calendar track stays empty. Pebble apps older than 2.0 don't have the call.
+- **Weather:** [Open-Meteo](https://open-meteo.com/en/docs) (no key) for the phone's position (or the last
+  one it gave), for the next day, so the ring keeps going a while with the phone away:
+  `daily=sunrise,sunset`, `minutely_15=precipitation,snowfall`, `hourly=temperature_2m,wind_speed_10m,
+  cloud_cover,uv_index` and `current=temperature_2m`, always in °C and km/h (the bands are in those).
+  Rain is any 15 minutes with 0.1 mm or more (0.5 for "steady"); snow when snowfall is at least a third of it.
+- **Air quality:** Open-Meteo's [air quality API](https://open-meteo.com/en/docs/air-quality-api),
+  `hourly=us_aqi`, only while a track shows it.
 
-The SDK emulator shows a sample day (`src/pkjs/demo.js`): rain now, a coffee under way, a flight this
-afternoon and ground school this evening.
+The SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
+coffee under way, a flight this afternoon, ground school this evening, a windy afternoon and clearing cloud.
 
 ## Building
 

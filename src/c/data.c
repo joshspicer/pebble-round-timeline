@@ -6,10 +6,14 @@
 static uint32_t slot_key(Slot s) {
   switch (s) {
     case SLOT_EVENTS: return MESSAGE_KEY_EVENTS;
-    case SLOT_BUSY: return MESSAGE_KEY_BUSY;
     case SLOT_SUN: return MESSAGE_KEY_SUN;
     case SLOT_TEMP: return MESSAGE_KEY_TEMP;
-    default: return MESSAGE_KEY_RAIN;
+    case SLOT_PINS: return MESSAGE_KEY_PINS;
+    default: { // the track keys are in a row (package.json)
+      static const uint32_t *const kTracks[] = { &MESSAGE_KEY_TRACK0, &MESSAGE_KEY_TRACK1, &MESSAGE_KEY_TRACK2,
+                                                 &MESSAGE_KEY_TRACK3 };
+      return *kTracks[s - SLOT_TRACK0];
+    }
   }
 }
 
@@ -107,6 +111,26 @@ int data_spans(Slot slot, time_t from, time_t to, Span *out, int max) {
     if (s.text[0] && s.to > s.from) out[n++] = s;
   }
   return n;
+}
+
+typedef struct { time_t from, to; Span *out; int max, n; } PointCtx;
+
+static bool point_line(time_t at, const char *text, size_t len, void *ctx) {
+  PointCtx *c = ctx;
+  if (at <= c->from || !len) return true;
+  if (at > c->to || c->n >= c->max) return false;
+  Span *p = &c->out[c->n++];
+  p->from = p->to = at;
+  size_t n = len < sizeof(p->text) - 1 ? len : sizeof(p->text) - 1;
+  memcpy(p->text, text, n);
+  p->text[n] = '\0';
+  return true;
+}
+
+int data_points(Slot slot, time_t from, time_t to, Span *out, int max) {
+  PointCtx c = { from, to, out, max, 0 };
+  each_line(s_slots[slot], point_line, &c);
+  return c.n;
 }
 
 typedef struct { time_t now; time_t rise, set; } NextSunCtx;

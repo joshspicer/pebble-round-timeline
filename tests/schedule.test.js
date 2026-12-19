@@ -19,9 +19,7 @@ test('calendar blocks: overlaps join, zero-length events are left out', function
     [[0, 'e'], [300, ''], [500, 'e'], [600, '']]);
 });
 
-test('rain: windows become rain and snow spans', function () {
-  assert.deepStrictEqual(schedule.rain([{ start: 0, end: 900, snow: false }, { start: 1800, end: null, snow: true }]),
-    [[0, 'rain'], [900, ''], [1800, 'snow']]);
+test('rain: wet slots become spells', function () {
   var slots = [0, 0.4, 0.5, 0, 0, 0.2].map(function (mm, i) { return { start: i * 900, mm: mm, snowCm: 0 }; });
   assert.deepStrictEqual(schedule.rainWindows(slots, 0, 6),
     [{ start: 900, end: 2700, snow: false }, { start: 4500, end: null, snow: false }]);
@@ -51,7 +49,7 @@ test('calendar source: events in progress stay on the ring, only future ones get
   Date.now = real;
   assert.strictEqual(changes, 1);
   assert.strictEqual(sources.eventsText(now), (now + 3600) + '\tStandup\n');
-  assert.strictEqual(sources.busyText(), (now - 600) + '\te\n' + (now + 600) + '\t\n' + (now + 3600) + '\te\n' + (now + 7200) + '\t\n');
+  assert.strictEqual(schedule.encode(schedule.busy(sources.list())), (now - 600) + '\te\n' + (now + 600) + '\t\n' + (now + 3600) + '\te\n' + (now + 7200) + '\t\n');
   delete global.Pebble;
 });
 
@@ -69,16 +67,17 @@ test('settings: defaults, unknown values, and the watch\'s OPTIONS (src/c/option
   config.WATCH.forEach(function (s) {
     assert.ok(c.indexOf('[OPT_' + upper(s.id) + '] = ' + config.width(s) + ',') >= 0, s.id + ' width');
     if (s.kind !== 'choice') return;
+    var enums = (h.match(/typedef enum \{[^}]*\}/g) || []).join(' ');
     var re = new RegExp('\\b' + upper(s.id) + '_([A-Z0-9_]+)', 'g'), names = [], m;
-    while ((m = re.exec(h))) names.push(m[1].toLowerCase());
+    while ((m = re.exec(enums))) names.push(m[1].toLowerCase());
     assert.deepStrictEqual(names, s.options.map(function (o) { return o.id; }), s.id + ' choices');
   });
   var d = config.defaults();
-  assert.strictEqual(config.options(d), eval(h.match(/#define OPT_DEFAULT (.*)/)[1].replace(/\(1 << /g, '(1<<')));
+  assert.strictEqual(config.options(d), eval(h.match(/#define OPT_DEFAULT ([^/]*)/)[1]));
   // Saving keeps known values and puts unknown ones back to their defaults.
-  assert.ok(config.save(encodeURIComponent(JSON.stringify({ ring: 'spiral', seconds: 'more', sky: false, fahrenheit: 'yes' }))));
+  assert.ok(config.save(encodeURIComponent(JSON.stringify({ ring: 'spiral', seconds: 'more', track2: 'tides', fahrenheit: 'yes' }))));
   var s = config.load();
-  assert.deepStrictEqual([s.ring, s.seconds, s.sky, s.fahrenheit, s.calendar], ['lanes', 'more', false, true, true]);
+  assert.deepStrictEqual([s.ring, s.seconds, s.track2, s.fahrenheit, s.pin_sun], ['full', 'more', 'calendar', true, true]);
   assert.ok(!config.save('%7Bbroken'));
   // The page is a data URL whose script parses.
   var html = decodeURIComponent(config.pageURL().split(',').slice(1).join(','));
@@ -89,6 +88,51 @@ test('settings: defaults, unknown values, and the watch\'s OPTIONS (src/c/option
 test('rain: the threshold picks which slots count', function () {
   var slots = [0.2, 0.6, 0.2].map(function (mm, i) { return { start: i * 900, mm: mm, snowCm: 0 }; });
   assert.deepStrictEqual(schedule.rainWindows(slots, 0, 6, 0.5), [{ start: 900, end: 1800, snow: false }]);
+});
+
+test('tracks: layers overlay, neighbours of one colour join, gaps stay gaps', function () {
+  var tracks = require('../src/pkjs/tracks');
+  assert.deepStrictEqual(tracks.overlay([[{ start: 30, end: 40, text: 'B' }], [{ start: 0, end: 100, text: 'A' }]], 0, 100),
+    [{ start: 0, end: 30, text: 'A' }, { start: 30, end: 40, text: 'B' }, { start: 40, end: 100, text: 'A' }]);
+  assert.deepStrictEqual(tracks.overlay([[{ start: 0, end: 10, text: 'A' }, { start: 10, end: 20, text: 'A' },
+    { start: 20, end: 30, text: '' }]], 0, 30), [{ start: 0, end: 20, text: 'A' }]);
+  // Day from each sunrise to the next sunset, and from now when the next is a sunset.
+  assert.deepStrictEqual(tracks.daylight([[100, 'Sunset'], [200, 'Sunrise'], [300, 'Sunset']], 0),
+    [{ start: 0, end: 100 }, { start: 200, end: 300 }]);
+  // Colours are GColor8 (0b11RRGGBB) in hex, at rest then lit.
+  assert.strictEqual(tracks.code(tracks.rgb(2, 1, 0), tracks.rgb(3, 2, 0)), 'E4F8');
+  // Every kind on the sample day: spans of colours (or calendar blocks), each track one message value.
+  var ctx = require('../src/pkjs/demo').context(1797480000);
+  ctx.theme = 'amber';
+  ctx.rainMin = 0.1;
+  tracks.KINDS.forEach(function (k) {
+    var lines = tracks.track(k, ctx);
+    assert.ok(lines.length, k);
+    lines.forEach(function (l) { assert.ok(/^([0-9A-F]{4}|e|)$/.test(l[1]), k + ': ' + l[1]); });
+    assert.ok(schedule.utf8Length(schedule.encode(lines)) <= 255);
+  });
+  var sky = tracks.track('sky', ctx);
+  assert.strictEqual(sky[0][1], tracks.code(tracks.rgb(0, 1, 2), tracks.rgb(1, 1, 3))); // raining now
+});
+
+test('icons: sun, rain starting, events, and the high and low', function () {
+  var pins = require('../src/pkjs/pins');
+  var ctx = { now: 0, rainMin: 0.1, sun: [[3600, 'Sunrise'], [7200, 'Sunset']], events: [[-60, 'Now', 600], [1800, 'Later', 2400]],
+    slots: [0, 0, 0.5, 0.5].map(function (mm, i) { return { start: i * 900, mm: mm, snowCm: 0 }; }),
+    hourly: [0, 1, 2, 3].map(function (h) { return { start: h * 3600, temp: [5, 2, 10, 8][h] }; }) };
+  var on = { sun: true, rain: true, events: true, temp: true, fahrenheit: false };
+  assert.deepStrictEqual(pins.pins(ctx, on), [[1800, 'D'], [1800, 'E'], [3600, 'R'], [3600, 'L2'], [7200, 'S'], [7200, 'H10']]);
+  assert.deepStrictEqual(pins.pins(ctx, { temp: true, fahrenheit: true }), [[3600, 'L36'], [7200, 'H50']]);
+  assert.deepStrictEqual(pins.pins(ctx, {}), []);
+});
+
+test('settings: the track count hides the tracks past it', function () {
+  global.localStorage = { getItem: function () { return null; }, setItem: function () {} };
+  var config = require('../src/pkjs/config'), d = config.defaults();
+  assert.deepStrictEqual(config.trackKinds(d), ['sky', 'calendar', null, null]);
+  d.tracks = 'four';
+  assert.deepStrictEqual(config.trackKinds(d), ['sky', 'calendar', 'temperature', 'wind']);
+  delete global.localStorage;
 });
 
 console.log(failed ? failed + ' failed' : 'all ' + passed + ' passed');

@@ -5,11 +5,12 @@
 // order of pkjs/config.js SECTIONS (tests/schedule.test.js checks the fields, their widths and each choice's
 // values against it). A choice's value is its index in the page's list.
 typedef enum {
-  OPT_RING, OPT_THEME, OPT_SKY, OPT_CALENDAR, OPT_BRIGHT, OPT_HANDS, OPT_BOLD, OPT_MARKS, OPT_SECONDS, OPT_TOP,
+  OPT_RING, OPT_TRACKS, OPT_THEME, OPT_BRIGHT, OPT_HANDS, OPT_BOLD, OPT_MARKS, OPT_SECONDS, OPT_TOP,
   OPT_EVENT, OPT_GESTURE, OPT_MORE_FOR, OPT_ALERT, OPT_CHIME, OPT_DISCONNECT, OPT_UPDATE, OPT_COUNT
 } OptField;
 
-typedef enum { RING_LANES, RING_AHEAD } Ring;
+typedef enum { RING_FULL, RING_AHEAD } Ring;
+typedef enum { TRACKS_ONE, TRACKS_TWO, TRACKS_THREE, TRACKS_FOUR } Tracks; // how many, less one
 typedef enum { THEME_AMBER, THEME_GREEN, THEME_ROSE } Theme;
 typedef enum { HANDS_WHITE, HANDS_AMBER, HANDS_ICE } Hands;
 typedef enum { MARKS_ALL, MARKS_QUARTERS, MARKS_NONE } Marks;
@@ -21,8 +22,8 @@ typedef enum { MORE_FOR_1_MIN, MORE_FOR_30_S, MORE_FOR_2_MIN, MORE_FOR_5_MIN } M
 typedef enum { ALERT_OFF, ALERT_AT_START, ALERT_5_MIN, ALERT_15_MIN } Alert;
 typedef enum { UPDATE_30_MIN, UPDATE_15_MIN, UPDATE_1_H, UPDATE_2_H } Update;
 
-// Every setting at its default (config.js; the test checks this too): the sky and calendar lanes on.
-#define OPT_DEFAULT ((1 << 3) | (1 << 4))
+// Every setting at its default (config.js; the test checks this too): two tracks.
+#define OPT_DEFAULT (1 << 1) // TRACKS_TWO in OPT_TRACKS, which is after OPT_RING's one bit
 
 // Loads the saved settings (or the defaults).
 void options_load(void);

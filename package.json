@@ -1,7 +1,7 @@
 {
   "name": "pebble-round-timeline",
   "author": "Josh Spicer",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "keywords": [
     "pebble-app"
   ],
@@ -27,10 +27,13 @@
     ],
     "messageKeys": [
       "EVENTS",
-      "BUSY",
       "SUN",
-      "RAIN",
       "TEMP",
+      "TRACK0",
+      "TRACK1",
+      "TRACK2",
+      "TRACK3",
+      "PINS",
       "OPTIONS",
       "REFRESH"
     ],
@@ -40,17 +43,18 @@
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To show daylight and rain where you are",
+        "reason": "To show the weather and air quality where you are",
         "required": false
       },
       {
         "name": "Internet",
         "parameters": {
           "domains": [
-            "api.open-meteo.com"
+            "api.open-meteo.com",
+            "air-quality-api.open-meteo.com"
           ]
         },
-        "reason": "To get sunrise, sunset and rain for the next 12 hours",
+        "reason": "To get the weather and air quality for the next day",
         "required": true
       },
       {

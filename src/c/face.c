@@ -2,6 +2,7 @@
 #include "data.h"
 #include "dial.h"
 #include "options.h"
+#include "pins.h"
 #include "ring.h"
 #include "text.h"
 #include <string.h>
@@ -11,12 +12,36 @@
 // and the next event below it, all inside the ring, each as the settings say (options.h). More Info brings
 // everything up to full brightness, puts the temperature and the next sunrise or sunset in the date's place
 // (or the date, if that's what's there at rest), and names the event after the next one.
+// The lines sit where they do for two tracks and move in with the ring as tracks are added, each as wide
+// as fits inside the hour marks at its height.
 _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is for Pebble Round 2 (gabbro)");
-#define DATE_BOX GRect(40, 64, 180, 24)
-#define WHEN_BOX GRect(45, 156, 170, 20)
-#define TITLE_BOX GRect(45, 176, 170, 28)
+#define DESIGN_INNER 115 // ring_inner() with two tracks: the offsets below are for it, and scale with it
+#define DATE_DY (-54)    // each line's centre, px below the dial's centre, and its height
+#define DATE_H 24
+#define WHEN_DY 36
+#define WHEN_H 20
+#define TITLE_DY 60
+#define TITLE_H 28
+#define TEXT_IN 14       // text stays this far inside the ring (the hour marks and icons)
 
-void face_init(void) { text_init(); }
+void face_init(void) {
+  text_init();
+  pins_init();
+}
+
+static int isqrt(int n) {
+  int r = 0;
+  while ((r + 1) * (r + 1) <= n) r++;
+  return r;
+}
+
+// The box of a line `dy` (at two tracks) below the centre, `h` high, as wide as fits.
+static GRect line_box(int dy, int h) {
+  int c = PBL_DISPLAY_WIDTH / 2, inner = ring_inner(), y = dy * inner / DESIGN_INNER;
+  int r = inner - TEXT_IN, edge = (y < 0 ? -y : y) + h / 2;
+  int half = r > edge ? isqrt(r * r - edge * edge) : 0;
+  return GRect(c - half, c + y - h / 2, 2 * half, h);
+}
 
 static void upcase(char *s) { for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 32; }
 
@@ -40,34 +65,41 @@ static void event(GContext *ctx, const FaceState *st, GColor color) {
     upcase(when);
     strncat(when, clock, sizeof(when) - strlen(when) - 1);
   }
-  text_ellipsize(e.title, text_title(), TITLE_BOX.size.w);
+  GRect when_box = line_box(WHEN_DY, WHEN_H), title_box = line_box(TITLE_DY, TITLE_H);
+  text_ellipsize(when, text_small(), when_box.size.w);
+  text_ellipsize(e.title, text_title(), title_box.size.w);
   graphics_context_set_text_color(ctx, color);
-  text_in(ctx, when, text_small(), WHEN_BOX);
-  text_in(ctx, e.title, text_title(), TITLE_BOX);
+  text_in(ctx, when, text_small(), when_box);
+  text_in(ctx, e.title, text_title(), title_box);
 }
 
-// The weather line: "43° · SUNSET 16:19", either part alone when the other isn't known.
-static void weather_line(time_t now, char *out, size_t size) {
+// The weather line: "43° · SUNSET 16:19" ("43° · SET 16:19" if that won't fit in `room`), either part
+// alone when the other isn't known.
+static void weather_line(time_t now, char *out, size_t size, int room) {
   char temp[8], sun[20] = "", clock[8];
   data_pill(SLOT_TEMP, now, temp, sizeof(temp));
   time_t rise, set;
   data_next_sun(now, &rise, &set);
   time_t next = rise && (!set || rise < set) ? rise : set;
-  if (next) {
-    text_clock(next, clock, sizeof(clock));
-    snprintf(sun, sizeof(sun), "%s %s", next == rise ? "SUNRISE" : "SUNSET", clock);
+  if (next) text_clock(next, clock, sizeof(clock));
+  for (int shorter = 0; shorter < 2; shorter++) {
+    if (next) {
+      snprintf(sun, sizeof(sun), "%s %s", next == rise ? (shorter ? "RISE" : "SUNRISE") : (shorter ? "SET" : "SUNSET"),
+               clock);
+    }
+    snprintf(out, size, "%s%s%s", temp, temp[0] && sun[0] ? " \xc2\xb7 " : "", sun);
+    if (text_w(out, text_small()) <= room) return;
   }
-  snprintf(out, size, "%s%s%s", temp, temp[0] && sun[0] ? " \xc2\xb7 " : "", sun);
 }
 
 // The line above the hub: the date as the settings say, or the weather. More Info shows the weather, or
 // the day and date when the weather is already there.
-static void top_line(const FaceState *st, char *out, size_t size) {
+static void top_line(const FaceState *st, char *out, size_t size, int room) {
   static const char *const kFormats[] = { [TOP_DAY] = "%a %d", [TOP_DATE] = "%d %b", [TOP_MONTH] = "%b %d" };
   Top top = opt(OPT_TOP);
   if (st->more) top = top == TOP_WEATHER ? TOP_DAY : TOP_WEATHER;
   out[0] = '\0';
-  if (top == TOP_WEATHER) weather_line(st->now, out, size);
+  if (top == TOP_WEATHER) weather_line(st->now, out, size, room);
   else if (top < TOP_WEATHER) {
     strftime(out, size, kFormats[top], localtime(&st->now));
     upcase(out);
@@ -82,10 +114,12 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
 
   ring_draw(ctx, bounds, st->now, lit);
   dial_marks(ctx, bounds, lit);
+  pins_draw(ctx, bounds, st->now);
   char top[40];
-  top_line(st, top, sizeof(top));
+  GRect top_box = line_box(DATE_DY, DATE_H);
+  top_line(st, top, sizeof(top), top_box.size.w);
   graphics_context_set_text_color(ctx, text);
-  text_in(ctx, top, text_small(), DATE_BOX);
+  text_in(ctx, top, text_small(), top_box);
   event(ctx, st, text);
   struct tm local = *localtime(&st->now);
   Seconds sec = opt(OPT_SECONDS);

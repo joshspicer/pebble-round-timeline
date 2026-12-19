@@ -5,7 +5,8 @@
 // SECTIONS is every setting, once: the page draws from it, and the watch's settings are packed from it into
 // OPTIONS, one field each in the order listed (src/c/options.h has the same fields and choices in the same
 // order; tests/schedule.test.js checks they match). A choice's first option is its default unless `def`
-// says otherwise. `phone: true` settings stay on the phone.
+// says otherwise. `phone: true` settings stay on the phone. `needs: [id, n]` shows a setting only while
+// choice `id` is at its nth option or later (a track past the count is hidden).
 var page = require('./settings_page');
 
 var KEY = 'round-timeline-settings';
@@ -25,14 +26,31 @@ function toggle(id, name, sub, def, extra) {
   return s;
 }
 
+// What a track can show (tracks.js KINDS).
+var KINDS = [['sky', 'Sky and rain'], ['daylight', 'Daylight'], ['rain', 'Rain and snow'], ['calendar', 'Calendar'],
+  ['temperature', 'Temperature'], ['wind', 'Wind'], ['clouds', 'Cloud cover'], ['uv', 'UV index'],
+  ['air', 'Air quality']];
+var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
+
+function trackSetting(i) {
+  return choice('track' + (i + 1), i ? 'Track ' + (i + 1) : 'Track 1, outside', KINDS,
+    { phone: true, def: TRACK_DEFAULTS[i], needs: ['tracks', i] });
+}
+
 var SECTIONS = [
   { title: 'Ring', settings: [
     choice('ring', 'Style', [
-      ['lanes', 'The next 12 hours', 'Sky and calendar all the way round, from the hour hand'],
-      ['ahead', 'Look-ahead', 'Only the next 6 hours, fading as they get further away']]),
-    choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']]),
-    toggle('sky', 'Sky lane', 'Daylight, night, rain and snow at the edge', true),
-    toggle('calendar', 'Calendar lane', 'Your events as blocks inside the sky', true)] },
+      ['full', 'The next 12 hours', 'All the way round, from the hour hand'],
+      ['ahead', 'Look-ahead', 'Only the next 6 hours, tapering as they get further away']]),
+    choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
+      { def: 'two', sub: 'More tracks make the dial inside a little smaller' }),
+    trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
+    choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
+  { title: 'Icons on the ring', settings: [
+    toggle('pin_sun', 'Sunrise and sunset', '', true, { phone: true }),
+    toggle('pin_rain', 'Rain or snow starting', '', true, { phone: true }),
+    toggle('pin_events', 'Events starting', '', false, { phone: true }),
+    toggle('pin_temp', 'High and low', 'Of the next 12 hours', true, { phone: true })] },
   { title: 'Readability', settings: [
     toggle('bright', 'Bright at rest', 'Full colour and white text all the time: easier to read with the ' +
       'backlight off, but the hands no longer stand out as much'),
@@ -116,7 +134,14 @@ function options(v) {
   return bits;
 }
 
+// What each of the watch's tracks shows: the track settings up to the count, null past it.
+function trackKinds(v) {
+  var count = ALL.filter(function (s) { return s.id === 'tracks'; })[0];
+  var n = count.options.map(function (o) { return o.id; }).indexOf(v.tracks) + 1;
+  return TRACK_DEFAULTS.map(function (d, i) { return i < n ? v['track' + (i + 1)] : null; });
+}
+
 function pageURL() { return page.url(load(), SECTIONS); }
 
-module.exports = { load: load, save: save, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
+module.exports = { KINDS: KINDS, trackKinds: trackKinds, load: load, save: save, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
   width: width, defaults: function () { return checked(null); } };

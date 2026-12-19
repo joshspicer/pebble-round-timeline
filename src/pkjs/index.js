@@ -1,16 +1,21 @@
-// Phone side of Round Timeline (PebbleKit JS): sunrise, sunset, the temperature and the next 12 hours of rain
-// from Open-Meteo (no key), events from the phone's calendar (sources.js), sent to the watch as the ring's
-// schedules (schedule.js), with the settings (config.js). Sent on start, when the calendar changes, and whenever the face asks (REFRESH: every 30
-// minutes, with More Info, on reconnect). README.md lists every message key.
+// Phone side of Round Timeline (PebbleKit JS). It gathers the day ahead (sunrise and sunset, rain, the
+// hourly weather and air quality from Open-Meteo, no key; events from the phone's calendar, sources.js),
+// works out the ring's tracks (tracks.js) and icons (pins.js) as the settings say (config.js), and sends
+// them as schedules (schedule.js). Sent on start, when the calendar changes, and whenever the face asks
+// (REFRESH: as often as the settings say, with More Info, on reconnect). README.md lists every message key.
 var schedule = require('./schedule');
 var sources = require('./sources');
+var tracks = require('./tracks');
+var pins = require('./pins');
 var demo = require('./demo');
 var config = require('./config');
 
-var TEMP_FOR = 3 * 3600; // the temperature hides this long after it was fetched
+var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
+var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
 var RAIN_MM = { any: 0.1, steady: 0.5 }; // config.js "rain": mm in 15 minutes that count
-
 var POSITION = 'position'; // localStorage: the last position the phone gave, for when it won't
+
+var last = null; // the last day gathered, so a calendar change can be sent with the weather it had
 
 function get(url, done) {
   var x = new XMLHttpRequest();
@@ -25,11 +30,80 @@ function get(url, done) {
   x.send();
 }
 
-// `only` sends just the keys msg has (the watch keeps each key on its own), for a calendar update between
-// refreshes; otherwise every key, so a cleared schedule clears what the watch stored.
+// Open-Meteo gives local times ("2026-12-16T14:15") plus utc_offset_seconds for the place.
+function unix(local, offset) {
+  var p = local.split(/[-T:]/).map(Number);
+  return Date.UTC(p[0], p[1] - 1, p[2], p[3] || 0, p[4] || 0) / 1000 - offset;
+}
+
+function where(lat, lon) {
+  return 'latitude=' + (Math.round(lat * 100) / 100) + '&longitude=' + (Math.round(lon * 100) / 100) + '&timezone=auto';
+}
+
+// The next day: the temperature now, sunrise and sunset, rain in 15-minute steps, and the hourly weather.
+// Always Celsius and km/h: the tracks' bands are in those, and the watch's unit is converted (pins.js).
+function weatherURL(lat, lon) {
+  return 'https://api.open-meteo.com/v1/forecast?' + where(lat, lon) + '&current=temperature_2m' +
+    '&daily=sunrise,sunset&forecast_days=2&minutely_15=precipitation,snowfall&forecast_minutely_15=96' +
+    '&hourly=temperature_2m,wind_speed_10m,cloud_cover,uv_index&forecast_hours=26';
+}
+
+function airURL(lat, lon) {
+  return 'https://air-quality-api.open-meteo.com/v1/air-quality?' + where(lat, lon) + '&hourly=us_aqi&forecast_days=2';
+}
+
+// Open-Meteo's answers as the context tracks.js and pins.js take.
+function context(now, w, a) {
+  var off = (w && w.utc_offset_seconds) || 0, ctx = { now: now, sun: [], slots: [], hourly: [], air: [] };
+  if (w && w.daily) {
+    (w.daily.sunrise || []).forEach(function (r, i) {
+      ctx.sun.push([unix(r, off), 'Sunrise']);
+      if (w.daily.sunset && w.daily.sunset[i]) ctx.sun.push([unix(w.daily.sunset[i], off), 'Sunset']);
+    });
+    ctx.sun = ctx.sun.filter(function (e) { return e[0] > now; }).sort(function (x, y) { return x[0] - y[0]; });
+  }
+  var m = w && w.minutely_15, h = w && w.hourly;
+  if (m) {
+    ctx.slots = m.time.map(function (t, i) {
+      return { start: unix(t, off), mm: m.precipitation[i] || 0, snowCm: (m.snowfall && m.snowfall[i]) || 0 };
+    });
+  }
+  if (h) {
+    ctx.hourly = h.time.map(function (t, i) {
+      return { start: unix(t, off), temp: h.temperature_2m[i], wind: h.wind_speed_10m[i], cloud: h.cloud_cover[i],
+        uv: h.uv_index[i] };
+    });
+  }
+  if (a && a.hourly) {
+    var aoff = a.utc_offset_seconds || 0;
+    ctx.air = a.hourly.time.map(function (t, i) { return { start: unix(t, aoff), aqi: a.hourly.us_aqi[i] }; });
+  }
+  if (w && w.current) ctx.current = w.current.temperature_2m;
+  return ctx;
+}
+
+// The whole message for a day: events, sun, temperature, every track and the icons.
+function build(ctx, s) {
+  ctx.theme = s.theme;
+  ctx.rainMin = RAIN_MM[s.rain];
+  var msg = {
+    EVENTS: schedule.encode((ctx.events || []).filter(function (e) { return e[0] > ctx.now; })),
+    SUN: schedule.encode(ctx.sun),
+    TEMP: ctx.current === undefined ? '' :
+      schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
+    PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
+      fahrenheit: s.fahrenheit }))
+  };
+  config.trackKinds(s).forEach(function (k, i) { msg['TRACK' + i] = k ? schedule.encode(tracks.track(k, ctx)) : ''; });
+  return msg;
+}
+
+// `only` sends just the keys msg has (the watch keeps each key on its own); otherwise every key, so a
+// cleared schedule clears what the watch stored.
 function send(msg, only) {
-  var out = {};
-  ['EVENTS', 'BUSY', 'SUN', 'RAIN', 'TEMP'].forEach(function (k) {
+  var out = {}, keys = ['EVENTS', 'SUN', 'TEMP', 'PINS'];
+  for (var i = 0; i < TRACKS; i++) keys.push('TRACK' + i);
+  keys.forEach(function (k) {
     if (!only || msg[k] !== undefined) out[k] = msg[k] === undefined || msg[k] === null ? '' : msg[k];
   });
   out.OPTIONS = config.options(config.load());
@@ -37,45 +111,12 @@ function send(msg, only) {
     function (e) { console.log('Round Timeline: send failed ' + JSON.stringify(e)); });
 }
 
-// Open-Meteo gives local times ("2026-12-16T14:15") plus utc_offset_seconds for the place.
-function unix(local, offset) {
-  var p = local.split(/[-T:]/).map(Number);
-  return Date.UTC(p[0], p[1] - 1, p[2], p[3] || 0, p[4] || 0) / 1000 - offset;
-}
-
-// The day ahead: the temperature now, sunrise and sunset for two days, and rain in 15-minute steps for the
-// ring's 12 hours.
-function weatherURL(lat, lon, fahrenheit) {
-  return 'https://api.open-meteo.com/v1/forecast?latitude=' + (Math.round(lat * 100) / 100) +
-    '&longitude=' + (Math.round(lon * 100) / 100) +
-    '&current=temperature_2m&daily=sunrise,sunset&minutely_15=precipitation,snowfall&forecast_minutely_15=48' +
-    '&timezone=auto&forecast_days=2&temperature_unit=' + (fahrenheit ? 'fahrenheit' : 'celsius');
-}
-
-function weather(w, msg, settings) {
-  var now = Date.now() / 1000, off = w.utc_offset_seconds || 0, sun = [];
-  (w.daily.sunrise || []).forEach(function (r, i) {
-    sun.push([unix(r, off), 'Sunrise']);
-    if (w.daily.sunset && w.daily.sunset[i]) sun.push([unix(w.daily.sunset[i], off), 'Sunset']);
-  });
-  sun.sort(function (a, b) { return a[0] - b[0]; });
-  msg.SUN = schedule.encode(sun.filter(function (e) { return e[0] > now; }));
-  if (w.current) msg.TEMP = schedule.encode([[0, Math.round(w.current.temperature_2m) + '\u00b0'], [now + TEMP_FOR, '']]);
-  var m = w.minutely_15;
-  if (m) {
-    var slots = m.time.map(function (t, i) {
-      return { start: unix(t, off), mm: m.precipitation[i] || 0, snowCm: (m.snowfall && m.snowfall[i]) || 0 };
-    });
-    msg.RAIN = schedule.encode(schedule.rain(schedule.rainWindows(slots, now, 6, RAIN_MM[settings.rain])));
-  }
-}
-
 // The phone's position; if it won't give one, the last it gave.
 function position(done) {
   var fallback = function () {
-    var last = null;
-    try { last = JSON.parse(localStorage.getItem(POSITION)); } catch (e) { last = null; }
-    done(last ? last.lat : null, last ? last.lon : null);
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(POSITION)); } catch (e) { p = null; }
+    done(p ? p.lat : null, p ? p.lon : null);
   };
   navigator.geolocation.getCurrentPosition(function (p) {
     localStorage.setItem(POSITION, JSON.stringify({ lat: p.coords.latitude, lon: p.coords.longitude }));
@@ -91,27 +132,38 @@ function sample() {
 }
 
 function refresh() {
-  if (sample()) { send(demo.message(Date.now() / 1000)); return; }
-  var msg = {};
-  var done = function () {
-    msg.EVENTS = sources.eventsText(Date.now() / 1000);
-    msg.BUSY = sources.busyText();
-    send(msg);
+  var s = config.load(), now = Date.now() / 1000;
+  if (sample()) { send(build(demo.context(now), s)); return; }
+  var done = function (w, a) {
+    last = context(Date.now() / 1000, w, a);
+    last.events = sources.list();
+    send(build(last, s));
   };
   position(function (lat, lon) {
-    if (lat === null) { done(); return; }
-    var settings = config.load();
-    get(weatherURL(lat, lon, settings.fahrenheit), function (w) {
-      if (w && w.daily) weather(w, msg, settings);
-      done();
+    if (lat === null) { done(null, null); return; }
+    get(weatherURL(lat, lon), function (w) {
+      if (config.trackKinds(s).indexOf('air') < 0) { done(w, null); return; }
+      get(airURL(lat, lon), function (a) { done(w, a); });
     });
   });
 }
 
-// The calendar pushes its changes: they go straight to the watch.
+// The calendar pushes its changes. With a day already gathered, everything goes again with the new events;
+// before that, only what the calendar alone decides (the events and the calendar tracks).
 function sourceChanged() {
   if (sample()) return;
-  send({ EVENTS: sources.eventsText(Date.now() / 1000), BUSY: sources.busyText() }, true);
+  var s = config.load(), now = Date.now() / 1000;
+  if (last) {
+    last.now = now;
+    last.events = sources.list();
+    send(build(last, s));
+    return;
+  }
+  var msg = { EVENTS: sources.eventsText(now) };
+  config.trackKinds(s).forEach(function (k, i) {
+    if (k === 'calendar') msg['TRACK' + i] = schedule.encode(schedule.busy(sources.list() || []));
+  });
+  send(msg, true);
 }
 
 Pebble.addEventListener('ready', function () {

@@ -3,8 +3,9 @@
 // straight after a restart, and the time-based lookups the face does on it.
 #include <pebble.h>
 
-// One slot per message key (data.c slot_key).
-typedef enum { SLOT_EVENTS, SLOT_BUSY, SLOT_SUN, SLOT_RAIN, SLOT_TEMP, SLOT_COUNT } Slot;
+// One slot per message key (data.c slot_key): the tracks are TRACK0..TRACK3, outside in.
+#define TRACKS 4
+typedef enum { SLOT_EVENTS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
 
 // PERSIST_STRING_MAX_LENGTH is 256 (pebble.h), so every value fits one persist key; the phone keeps
 // each message value under that (pkjs/schedule.js `encode`).
@@ -27,6 +28,8 @@ bool data_event(time_t now, int skip, Event *out);
 // (gaps) are left out. Returns how many went into `out`.
 typedef struct { time_t from, to; char text[8]; } Span;
 int data_spans(Slot slot, time_t from, time_t to, Span *out, int max);
+// A schedule's lines as points (`from` is the line's time, `to` unused) after `from`, up to `to`.
+int data_points(Slot slot, time_t from, time_t to, Span *out, int max);
 
 // The next sunrise and sunset after `now` (SUN lines titled "Sunrise" / "Sunset"); 0 when not known.
 void data_next_sun(time_t now, time_t *rise, time_t *set);

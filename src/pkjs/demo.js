@@ -1,32 +1,37 @@
-// Sample data for screenshots and the emulator: a day with rain falling now, a coffee under way, a flight
-// this afternoon and ground school this evening.
-var schedule = require('./schedule');
+// Sample data for screenshots and the emulator: a December day with rain falling now, a coffee under way,
+// a flight this afternoon and ground school this evening, a windy afternoon and a clearing sky. It goes
+// through the same tracks and icons as the real thing (index.js build).
 
-// A December day's sunrise (07:53) and sunset (16:19), today and tomorrow, in the phone's zone.
-function sun(now) {
-  var out = [];
-  [0, 1].forEach(function (day) {
-    [[7, 53, 'Sunrise'], [16, 19, 'Sunset']].forEach(function (e) {
-      var d = new Date(now * 1000);
-      d.setDate(d.getDate() + day);
-      d.setHours(e[0], e[1], 0, 0);
-      out.push([Math.floor(d.getTime() / 1000), e[2]]);
-    });
-  });
-  return out.filter(function (e) { return e[0] > now; });
+// The local time `hours` from today's midnight, in the phone's zone.
+function at(now, hours) {
+  var d = new Date(now * 1000);
+  d.setHours(0, 0, 0, 0);
+  return Math.floor(d.getTime() / 1000 + hours * 3600);
 }
 
-function message(now) {
+// The same shape as index.js's context, from made-up weather.
+function context(now) {
   now = Math.floor(now);
-  var events = [[now - 1200, 'Coffee with Sam', now + 1500], [now + 5 * 3600 + 1200, 'Flight to Boise', now + 6 * 3600 + 3000],
-    [now + 9 * 3600 + 1800, 'Ground school', now + 11 * 3600 + 1800]];
+  var sun = [], slots = [], hourly = [], air = [];
+  [0, 24].forEach(function (day) { sun.push([at(now, day + 7.88), 'Sunrise'], [at(now, day + 16.32), 'Sunset']); });
+  for (var i = 0; i < 96; i++) {
+    var t = Math.floor(now / 900) * 900 + i * 900;
+    slots.push({ start: t, mm: t < now + 6000 ? 0.4 + (i === 2 ? 1.2 : 0) : 0, snowCm: 0 });
+  }
+  var start = Math.floor(now / 3600) * 3600;
+  for (var h = 0; h < 26; h++) {
+    var t2 = start + h * 3600, local = new Date(t2 * 1000).getHours();
+    hourly.push({ start: t2, temp: 4 + 6 * Math.cos((local - 15) / 24 * 2 * Math.PI),
+      wind: local >= 12 && local <= 18 ? 30 + 6 * (local - 12) : 12, cloud: h < 4 ? 90 : h < 8 ? 50 : 20,
+      uv: local >= 11 && local <= 13 ? 3 : 1 });
+    air.push({ start: t2, aqi: 30 + (local >= 16 && local <= 19 ? 40 : 0) });
+  }
   return {
-    EVENTS: schedule.encode(events.filter(function (e) { return e[0] > now; })),
-    BUSY: schedule.encode(schedule.busy(events)),
-    SUN: schedule.encode(sun(now)),
-    RAIN: schedule.encode(schedule.rain([{ start: now - 600, end: now + 6000, snow: false }])),
-    TEMP: schedule.encode([[0, '43\u00b0'], [now + 3 * 3600, '']])
+    now: now, sun: sun.filter(function (e) { return e[0] > now; }), slots: slots, hourly: hourly, air: air,
+    current: 6,
+    events: [[now - 1200, 'Coffee with Sam', now + 1500], [now + 5 * 3600 + 1200, 'Flight to Boise', now + 6 * 3600 + 3000],
+      [now + 9 * 3600 + 1800, 'Ground school', now + 11 * 3600 + 1800]]
   };
 }
 
-module.exports = { message: message };
+module.exports = { context: context };

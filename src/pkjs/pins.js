@@ -1,0 +1,38 @@
+// The icons on the ring, at the spot where something happens: "unix\tCODE" lines (src/c/pins.c draws them).
+//   R  sunrise          S  sunset
+//   D  rain starts      F  snow starts
+//   E  an event starts
+//   H43 / L28           the high and the low of the next 12 hours, in the settings' unit
+// Which kinds come is the settings' (config.js "Icons"). Pure functions: tests/schedule.test.js runs them.
+var schedule = require('./schedule');
+
+var AHEAD = 24 * 3600;
+var TEMP_HOURS = 12;    // the high and low are of the ring's 12 hours
+var TEMP_SPREAD = 3;    // ...and only when they're at least this far apart, in the unit shown
+
+function degrees(c, fahrenheit) { return Math.round(fahrenheit ? c * 9 / 5 + 32 : c); }
+
+// ctx as tracks.js; on: { sun, rain, events, temp, fahrenheit }.
+function pins(ctx, on) {
+  var now = ctx.now, out = [];
+  var soon = function (t) { return t > now && t <= now + AHEAD; };
+  if (on.sun) ctx.sun.forEach(function (e) { if (soon(e[0])) out.push([e[0], e[1] === 'Sunrise' ? 'R' : 'S']); });
+  if (on.rain) {
+    schedule.rainWindows(ctx.slots, now, 8, ctx.rainMin).forEach(function (w) {
+      if (soon(w.start)) out.push([w.start, w.snow ? 'F' : 'D']);
+    });
+  }
+  if (on.events) (ctx.events || []).forEach(function (e) { if (soon(e[0])) out.push([e[0], 'E']); });
+  if (on.temp) {
+    var hours = ctx.hourly.filter(function (h) { return h.start > now && h.start <= now + TEMP_HOURS * 3600 && h.temp !== null; });
+    if (hours.length) {
+      var hi = hours[0], lo = hours[0];
+      hours.forEach(function (h) { if (h.temp > hi.temp) hi = h; if (h.temp < lo.temp) lo = h; });
+      var h = degrees(hi.temp, on.fahrenheit), l = degrees(lo.temp, on.fahrenheit);
+      if (h - l >= TEMP_SPREAD) out.push([hi.start, 'H' + h], [lo.start, 'L' + l]);
+    }
+  }
+  return out.sort(function (a, b) { return a[0] - b[0]; });
+}
+
+module.exports = { pins: pins, degrees: degrees };

@@ -1,4 +1,4 @@
-// The ring's schedules: "unix\ttext\n" lines the watch reads by time (src/c/data.c). The ring's lanes are
+// The ring's schedules: "unix\ttext\n" lines the watch reads by time (src/c/data.c). The ring's tracks are
 // spans: a line starts one, the next line ends it, and a line with no text is a gap.
 // Pure functions (no Pebble APIs), so tests/schedule.test.js runs them in node.
 
@@ -14,12 +14,7 @@ function spans(list) {
   return out;
 }
 
-// Rain windows (rainWindows) as the sky lane's spans: "rain" or "snow".
-function rain(windows) {
-  return spans(windows.map(function (w) { return { start: w.start, end: w.end, text: w.snow ? 'snow' : 'rain' }; }));
-}
-
-// Calendar events [start, title, end] as the calendar lane's blocks, "e"; overlapping ones join into one.
+// Calendar events [start, title, end] as a calendar track's blocks, "e"; overlapping ones join into one.
 function busy(events) {
   var blocks = [];
   events.slice().sort(function (a, b) { return a[0] - b[0]; }).forEach(function (e) {
@@ -68,5 +63,5 @@ function encode(schedule) {
 
 function utf8Length(s) { return unescape(encodeURIComponent(s)).length; }
 
-module.exports = { spans: spans, rain: rain, busy: busy, rainWindows: rainWindows, encode: encode,
+module.exports = { spans: spans, busy: busy, rainWindows: rainWindows, encode: encode,
   utf8Length: utf8Length };
