@@ -1,7 +1,7 @@
 {
   "name": "pebble-round-timeline",
   "author": "Josh Spicer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "keywords": [
     "pebble-app"
   ],
@@ -22,13 +22,16 @@
       "watchface": true
     },
     "capabilities": [
-      "location"
+      "location",
+      "configurable"
     ],
     "messageKeys": [
       "EVENTS",
       "BUSY",
       "SUN",
       "RAIN",
+      "TEMP",
+      "OPTIONS",
       "REFRESH"
     ],
     "resources": {

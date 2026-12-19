@@ -6,4 +6,5 @@
 int32_t ring_angle(time_t t);
 // The ring's inner edge, px from the centre: the dial's marks and the hands stay inside it.
 int ring_inner(void);
-void ring_draw(GContext *ctx, GRect bounds, time_t now, bool more);
+// The ring as the settings say (options.h: style, colours, lanes); `lit` is full brightness.
+void ring_draw(GContext *ctx, GRect bounds, time_t now, bool lit);

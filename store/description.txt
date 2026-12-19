@@ -6,6 +6,8 @@ The hour hand points at now, and the ring runs from there round to the same plac
 - Your calendar, inside it: each event as a block for its length. What's under way and what's next are lit, and the next one turns amber in its last 15 minutes.
 - In the middle: the date, and your next event with a countdown ("14:12 in 5h 20m").
 
-White hands with black keylines read even with the backlight off. Flick your wrist twice for More Info (the first flick lights the screen, as usual): the ring brightens and the face names the event after next.
+White hands with black keylines read even with the backlight off. Flick your wrist twice for More Info (the first flick lights the screen, as usual): the ring brightens, the temperature and the next sunrise or sunset come up, and the face names the event after next.
+
+Make it yours in the settings: a look-ahead ring of just the next 6 hours, daylight in amber, green or rose, bright at rest for reading without the backlight, bolder or coloured hands, hour marks, the date's format, the second hand, the gesture, and buzzes before events, on the hour or when your phone disconnects (never in Quiet Time).
 
 Sunrise, sunset and rain come from Open-Meteo for where you are; events from your phone's calendar (Pebble app 2.0 or later, with the Calendar permission). The ring keeps moving with the phone away.

@@ -8,6 +8,7 @@ static uint32_t slot_key(Slot s) {
     case SLOT_EVENTS: return MESSAGE_KEY_EVENTS;
     case SLOT_BUSY: return MESSAGE_KEY_BUSY;
     case SLOT_SUN: return MESSAGE_KEY_SUN;
+    case SLOT_TEMP: return MESSAGE_KEY_TEMP;
     default: return MESSAGE_KEY_RAIN;
   }
 }
@@ -48,6 +49,23 @@ static void each_line(const char *s, LineFn fn, void *ctx) {
     }
     s = *end ? end + 1 : end;
   }
+}
+
+typedef struct { time_t now; char *out; size_t size; } PillCtx;
+
+static bool pill_line(time_t at, const char *text, size_t len, void *ctx) {
+  PillCtx *c = ctx;
+  if (at > c->now) return false; // in time order: the rest are later
+  size_t n = len < c->size - 1 ? len : c->size - 1;
+  memcpy(c->out, text, n);
+  c->out[n] = '\0';
+  return true;
+}
+
+void data_pill(Slot slot, time_t now, char *out, size_t size) {
+  out[0] = '\0';
+  PillCtx c = { now, out, size };
+  each_line(s_slots[slot], pill_line, &c);
 }
 
 typedef struct { time_t now; Event found[2]; int count; } EventCtx;

@@ -30,17 +30,19 @@ function busy(events) {
   return spans(blocks);
 }
 
-// Open-Meteo minutely_15 slots [{start, mm, snowCm}] → up to `limit` spells.
-function rainWindows(slots, now, limit) {
+// Open-Meteo minutely_15 slots [{start, mm, snowCm}] → up to `limit` spells of `min` mm or more a slot
+// (0.1 unless given).
+function rainWindows(slots, now, limit, min) {
   limit = limit || 3;
+  min = min || 0.1;
   var ahead = slots.filter(function (s) { return s.start + 900 > now; }), out = [], from = 0;
   while (out.length < limit) {
     var first = -1, i, j;
-    for (i = from; i < ahead.length; i++) if (ahead[i].mm >= 0.1) { first = i; break; }
+    for (i = from; i < ahead.length; i++) if (ahead[i].mm >= min) { first = i; break; }
     if (first < 0) break;
     var end = -1;
     for (j = first + 1; j < ahead.length; j++) {
-      if (ahead[j].mm < 0.1 && (j + 1 === ahead.length || ahead[j + 1].mm < 0.1)) { end = j; break; }
+      if (ahead[j].mm < min && (j + 1 === ahead.length || ahead[j + 1].mm < min)) { end = j; break; }
     }
     var water = 0, snow = 0;
     for (i = first; i < (end < 0 ? ahead.length : end); i++) { water += ahead[i].mm; snow += ahead[i].snowCm; }

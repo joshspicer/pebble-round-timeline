@@ -4,7 +4,7 @@
 #include <pebble.h>
 
 // One slot per message key (data.c slot_key).
-typedef enum { SLOT_EVENTS, SLOT_BUSY, SLOT_SUN, SLOT_RAIN, SLOT_COUNT } Slot;
+typedef enum { SLOT_EVENTS, SLOT_BUSY, SLOT_SUN, SLOT_RAIN, SLOT_TEMP, SLOT_COUNT } Slot;
 
 // PERSIST_STRING_MAX_LENGTH is 256 (pebble.h), so every value fits one persist key; the phone keeps
 // each message value under that (pkjs/schedule.js `encode`).
@@ -15,6 +15,9 @@ typedef struct { time_t start; char title[40]; } Event;
 void data_load(void);
 // Stores whatever slots the message carries. Returns true if any did.
 bool data_receive(DictionaryIterator *iter);
+
+// A schedule's text at `now`: the last "unix\ttext" line whose time has come ("" = nothing to show).
+void data_pill(Slot slot, time_t now, char *out, size_t size);
 
 // The next calendar event within EVENT_AHEAD, or (skip 1) the one after if it's within it too.
 #define EVENT_AHEAD (12 * 3600)

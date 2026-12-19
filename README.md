@@ -5,6 +5,7 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 12 hours on.
 
 ![Today](screenshots/gabbro_1_today.png) ![More Info](screenshots/gabbro_2_more_info.png)
+![Look-ahead](screenshots/gabbro_3_look_ahead.png) ![Bright at rest, bolder hands](screenshots/gabbro_4_bright.png)
 
 ## Design
 
@@ -21,9 +22,28 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
-  to full brightness, the face names the event after next, and the phone is asked for fresh data. It lasts
-  a minute, or until two flicks again. Watchfaces get no buttons (pebble.h) and no touch (PebbleOS
-  `applib/touch_service.c`), so flicks are the gesture (`accel_tap_service_subscribe`).
+  to full brightness, the top line shows the temperature and the next sunrise or sunset, the face names the
+  event after next, and the phone is asked for fresh data. It lasts a minute, or until the gesture again.
+  Watchfaces get no buttons (pebble.h) and no touch (PebbleOS `applib/touch_service.c`), so flicks are the
+  gesture (`accel_tap_service_subscribe`).
+
+## Settings
+
+The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`:
+
+- **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), daylight colour, and
+  either lane off.
+- **Readability:** bright at rest, hand colour, bolder hands.
+- **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
+- **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
+  either alone, or hidden).
+- **More Info:** two flicks, three or off, and how long it lasts.
+- **Buzz:** before an event, on the hour, when the phone disconnects. None of them in Quiet Time.
+- **Data:** how often the watch asks for updates, Fahrenheit, how much rain shows, and sample data.
+
+The watch's settings travel as `OPTIONS`, one number holding a field for each, in the table's order;
+`src/c/options.h` lists the same fields and choices, and `npm test` checks the two match. Adding a setting
+is an entry in the table, a field in `options.h` (and its width in `options.c`), and its use on the watch.
 
 ## Phone → watch
 
@@ -38,7 +58,9 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | `BUSY` | the calendar lane: `start\te` for each block, `end\t` after it; overlapping events join into one |
 | `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset` |
 | `RAIN` | the sky lane's rain: `start\train` or `start\tsnow`, then `end\t` |
-| `REFRESH` | watch → phone: send everything again (every 30 minutes, with More Info, on reconnect) |
+| `TEMP` | the temperature, `0\t43°`, then `fetched+3h\t` so an old one disappears |
+| `OPTIONS` | the watch's settings (above) |
+| `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
 
 Sources:
 
@@ -47,7 +69,8 @@ Sources:
   without it, the calendar lane stays empty. Pebble apps older than 2.0 don't have the call.
 - **Sunrise, sunset and rain:** [Open-Meteo](https://open-meteo.com/en/docs) (no key) for the phone's
   position (or the last one it gave): `daily=sunrise,sunset` and `minutely_15=precipitation,snowfall` for
-  the ring's 12 hours. Rain is any 15 minutes with 0.1 mm or more; snow when snowfall is at least a third of it.
+  the ring's 12 hours, and `current=temperature_2m`. Rain is any 15 minutes with 0.1 mm or more (0.5 for
+  "steady"); snow when snowfall is at least a third of it.
 
 The SDK emulator shows a sample day (`src/pkjs/demo.js`): rain now, a coffee under way, a flight this
 afternoon and ground school this evening.

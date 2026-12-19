@@ -1,30 +1,33 @@
 #include <pebble.h>
 #include "data.h"
 #include "face.h"
+#include "options.h"
 
 // Round Timeline for PebbleOS. The watch keeps time and draws the dial; the ring's day (sunrise and sunset,
 // rain, your calendar) comes from the phone (pkjs/index.js) as schedules the face reads by time, so the ring
 // moves on with the phone away. README.md has the message format.
 //
 // A watchface gets no buttons (pebble.h: "Watchfaces cannot use the buttons") and no touch (PebbleOS
-// applib/touch_service.c: "Touch is reserved for watchapps"), so More Info is two wrist flicks
-// (AccelerometerService, accel_tap_service_subscribe): the OS keeps the first to light the screen, and a
-// second soon after brings More Info up for a minute (and asks the phone for fresh data).
+// applib/touch_service.c: "Touch is reserved for watchapps"), so More Info is two or three wrist flicks, as
+// the settings pick (AccelerometerService, accel_tap_service_subscribe): the OS keeps the first to light the
+// screen, and the rest soon after bring More Info up for a while (and ask the phone for fresh data).
+// The buzzes (an event coming up, the hour, the phone going) never come in Quiet Time.
 
-#define MORE_SECONDS 60
-#define ASK_EVERY (30 * 60)   // ask the phone for new data this often
 #define ASK_MIN_GAP 60        // More Info asks at most once a minute
 #define SECOND_FLICK_MS 1500  // the second flick comes this soon after the one that lit the screen
-#define SECONDS true          // the second hand
+#define THIRD_FLICK_MS 1000   // and a third this soon after the second
 
 static Window *s_window;
 static Layer *s_canvas;
 static time_t s_more_until, s_last_ask;
 static AppTimer *s_more_timer, *s_flick_timer;
+static int s_flicks;
+static TimeUnits s_unit;
+static time_t s_alerted; // the start of the last event buzzed for
 
 static void canvas_update(Layer *layer, GContext *ctx) {
   time_t now = time(NULL);
-  FaceState st = { .now = now, .more = s_more_until > now, .seconds = SECONDS };
+  FaceState st = { .now = now, .more = s_more_until > now };
   face_draw(ctx, layer_get_bounds(layer), &st);
 }
 
@@ -38,45 +41,92 @@ static void ask_phone(void) {
   if (app_message_outbox_send() == APP_MSG_OK) s_last_ask = time(NULL);
 }
 
-static void tick(struct tm *t, TimeUnits changed) {
-  redraw();
-  if (time(NULL) - s_last_ask >= ASK_EVERY) ask_phone();
+static void buzz(void (*pattern)(void)) {
+  if (!quiet_time_is_active()) pattern();
 }
 
-static void more_done(void *ctx) { s_more_timer = NULL; redraw(); }
+// A buzz `lead` seconds before the next event: as the minute comes that the event, less the lead, falls in.
+static void alert(time_t now) {
+  int lead = opt_alert_lead();
+  Event e;
+  if (lead < 0 || !data_event(now + lead - 60, 0, &e) || e.start == s_alerted) return;
+  if (e.start - lead > now - 60 && e.start - lead <= now) {
+    s_alerted = e.start;
+    buzz(vibes_double_pulse);
+  }
+}
+
+// Every second while the second hand shows, otherwise once a minute (it saves power).
+static void tick(struct tm *t, TimeUnits changed);
+static void tick_unit(void) {
+  Seconds sec = opt(OPT_SECONDS);
+  TimeUnits unit = sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && s_more_until > time(NULL)) ? SECOND_UNIT
+                                                                                              : MINUTE_UNIT;
+  if (unit == s_unit) return;
+  s_unit = unit;
+  tick_timer_service_subscribe(unit, tick);
+}
+
+static void tick(struct tm *t, TimeUnits changed) {
+  time_t now = time(NULL);
+  redraw();
+  if (changed & MINUTE_UNIT) alert(now);
+  if (changed & HOUR_UNIT && opt(OPT_CHIME)) buzz(vibes_short_pulse);
+  if (now - s_last_ask >= opt_update_seconds()) ask_phone();
+}
+
+static void more_done(void *ctx) { s_more_timer = NULL; tick_unit(); redraw(); }
 
 static void toggle_more(void) {
   time_t now = time(NULL);
   if (s_more_until > now) {
     s_more_until = 0; // the gesture again turns it off
   } else {
-    s_more_until = now + MORE_SECONDS;
+    s_more_until = now + opt_more_seconds();
     if (s_more_timer) app_timer_cancel(s_more_timer);
-    s_more_timer = app_timer_register(MORE_SECONDS * 1000 + 100, more_done, NULL);
+    s_more_timer = app_timer_register(opt_more_seconds() * 1000 + 100, more_done, NULL);
     if (now - s_last_ask >= ASK_MIN_GAP) ask_phone();
   }
+  tick_unit();
   redraw();
 }
 
-static void flick_late(void *ctx) { s_flick_timer = NULL; }
+static Gesture gesture(void) { return opt(OPT_GESTURE); }
 
-// The first flick lights the screen; a second within SECOND_FLICK_MS is the gesture.
+// The flicks in a row so far, counted when the next is late (or as soon as there are enough).
+static void flicks_done(void *ctx) {
+  s_flick_timer = NULL;
+  int n = s_flicks;
+  s_flicks = 0;
+  if ((n == 2 && gesture() == GESTURE_TWO_FLICKS) || (n >= 3 && gesture() == GESTURE_THREE_FLICKS)) toggle_more();
+}
+
 static void flick(AccelAxisType axis, int32_t direction) {
-  if (s_flick_timer) {
-    app_timer_cancel(s_flick_timer);
-    s_flick_timer = NULL;
-    toggle_more();
-  } else {
-    s_flick_timer = app_timer_register(SECOND_FLICK_MS, flick_late, NULL);
-  }
+  if (s_flick_timer) app_timer_cancel(s_flick_timer);
+  s_flick_timer = NULL;
+  s_flicks++;
+  if (s_flicks >= 3 || (s_flicks == 2 && gesture() == GESTURE_TWO_FLICKS)) flicks_done(NULL);
+  else s_flick_timer = app_timer_register(s_flicks == 1 ? SECOND_FLICK_MS : THIRD_FLICK_MS, flicks_done, NULL);
+}
+
+// The services the settings call for: ticks for the second hand, flicks only while a gesture is set.
+static void subscribe(void) {
+  s_more_until = 0;
+  tick_unit();
+  accel_tap_service_unsubscribe();
+  if (gesture() != GESTURE_OFF) accel_tap_service_subscribe(flick);
 }
 
 static void inbox(DictionaryIterator *iter, void *ctx) {
-  if (data_receive(iter)) redraw();
+  Tuple *bits = dict_find(iter, MESSAGE_KEY_OPTIONS);
+  bool changed = bits && options_set(bits->value->int32);
+  if (changed) subscribe();
+  if (data_receive(iter) || changed) redraw();
 }
 
 static void connection(bool connected) {
   if (connected) ask_phone();
+  else if (opt(OPT_DISCONNECT)) buzz(vibes_long_pulse);
 }
 
 static void window_load(Window *window) {
@@ -100,8 +150,8 @@ static void init(void) {
   // Every slot's string value at its longest, plus the dictionary's per-tuple headers.
   uint32_t want = SLOT_COUNT * (SLOT_LEN + 8), max = app_message_inbox_size_maximum();
   app_message_open(want < max ? want : max, 64);
-  tick_timer_service_subscribe(SECONDS ? SECOND_UNIT : MINUTE_UNIT, tick);
-  accel_tap_service_subscribe(flick);
+  options_load();
+  subscribe();
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = connection });
   // The JS side sends everything when it starts (its "ready" event), so the face doesn't ask here.
   s_last_ask = time(NULL);

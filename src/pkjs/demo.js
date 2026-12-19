@@ -24,7 +24,8 @@ function message(now) {
     EVENTS: schedule.encode(events.filter(function (e) { return e[0] > now; })),
     BUSY: schedule.encode(schedule.busy(events)),
     SUN: schedule.encode(sun(now)),
-    RAIN: schedule.encode(schedule.rain([{ start: now - 600, end: now + 6000, snow: false }]))
+    RAIN: schedule.encode(schedule.rain([{ start: now - 600, end: now + 6000, snow: false }])),
+    TEMP: schedule.encode([[0, '43\u00b0'], [now + 3 * 3600, '']])
   };
 }
 

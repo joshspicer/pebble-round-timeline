@@ -55,5 +55,41 @@ test('calendar source: events in progress stay on the ring, only future ones get
   delete global.Pebble;
 });
 
+test('settings: defaults, unknown values, and the watch\'s OPTIONS (src/c/options.h)', function () {
+  var store = {};
+  global.localStorage = { getItem: function (k) { return store[k] || null; }, setItem: function (k, v) { store[k] = String(v); } };
+  var config = require('../src/pkjs/config');
+  var fs = require('fs'), h = fs.readFileSync(__dirname + '/../src/c/options.h', 'utf8');
+  var c = fs.readFileSync(__dirname + '/../src/c/options.c', 'utf8');
+  var upper = function (id) { return id.toUpperCase(); };
+  // The watch's fields are the watch settings, in order, each as wide as config.js says.
+  var fields = h.match(/OPT_[A-Z_]+(?=[,\s])/g).filter(function (n) { return n !== 'OPT_COUNT' && n !== 'OPT_DEFAULT'; });
+  fields = fields.filter(function (n, i) { return fields.indexOf(n) === i; });
+  assert.deepStrictEqual(fields, config.WATCH.map(function (s) { return 'OPT_' + upper(s.id); }));
+  config.WATCH.forEach(function (s) {
+    assert.ok(c.indexOf('[OPT_' + upper(s.id) + '] = ' + config.width(s) + ',') >= 0, s.id + ' width');
+    if (s.kind !== 'choice') return;
+    var re = new RegExp('\\b' + upper(s.id) + '_([A-Z0-9_]+)', 'g'), names = [], m;
+    while ((m = re.exec(h))) names.push(m[1].toLowerCase());
+    assert.deepStrictEqual(names, s.options.map(function (o) { return o.id; }), s.id + ' choices');
+  });
+  var d = config.defaults();
+  assert.strictEqual(config.options(d), eval(h.match(/#define OPT_DEFAULT (.*)/)[1].replace(/\(1 << /g, '(1<<')));
+  // Saving keeps known values and puts unknown ones back to their defaults.
+  assert.ok(config.save(encodeURIComponent(JSON.stringify({ ring: 'spiral', seconds: 'more', sky: false, fahrenheit: 'yes' }))));
+  var s = config.load();
+  assert.deepStrictEqual([s.ring, s.seconds, s.sky, s.fahrenheit, s.calendar], ['lanes', 'more', false, true, true]);
+  assert.ok(!config.save('%7Bbroken'));
+  // The page is a data URL whose script parses.
+  var html = decodeURIComponent(config.pageURL().split(',').slice(1).join(','));
+  assert.doesNotThrow(function () { new Function(html.slice(html.indexOf('<script>') + 8, html.indexOf('</script>'))); });
+  delete global.localStorage;
+});
+
+test('rain: the threshold picks which slots count', function () {
+  var slots = [0.2, 0.6, 0.2].map(function (mm, i) { return { start: i * 900, mm: mm, snowCm: 0 }; });
+  assert.deepStrictEqual(schedule.rainWindows(slots, 0, 6, 0.5), [{ start: 900, end: 1800, snow: false }]);
+});
+
 console.log(failed ? failed + ' failed' : 'all ' + passed + ' passed');
 process.exit(failed ? 1 : 0);

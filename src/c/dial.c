@@ -1,10 +1,11 @@
 #include "dial.h"
 #include "ring.h"
+#include "options.h"
 
 // The dial inside the ring: a mark at each hour (longer at 12, 3, 6 and 9) and the hands, drawn last so
-// they sit over everything. Angles are TRIG_MAX_ANGLE a turn from 12 o'clock, with sin_lookup/cos_lookup
-// (pebble.h). The hands are white with black keylines: on a reflective screen white reads brightest with the
-// backlight off, and the ring's colours stay the ring's.
+// they sit over everything, as the settings say (options.h: marks, hand colour, bolder hands). Angles are
+// TRIG_MAX_ANGLE a turn from 12 o'clock, with sin_lookup/cos_lookup (pebble.h). The hands have black
+// keylines; white is the default because on a reflective screen it reads brightest with the backlight off.
 #define MARK_GAP 4       // between the ring and the marks
 #define MARK_LEN 4
 #define MAJOR_LEN 9
@@ -14,6 +15,7 @@
 #define SECOND_TAIL 18
 #define HOUR_W 8
 #define MINUTE_W 6
+#define BOLD_EXTRA 4     // bolder hands are this much wider
 #define SECOND_W 2
 #define KEYLINE 2
 #define HUB_R 6
@@ -32,11 +34,16 @@ static void hand(GContext *ctx, GPoint c, int32_t angle, int from, int to, int w
   graphics_draw_line(ctx, at(c, angle, from), at(c, angle, to));
 }
 
+// By Hands (options.h).
+static const GColor8 kHands[] = { { .argb = GColorWhiteARGB8 }, { .argb = GColorChromeYellowARGB8 },
+                                  { .argb = GColorCelesteARGB8 } };
+
 void dial_marks(GContext *ctx, GRect bounds, bool more) {
   GPoint c = grect_center_point(&bounds);
   int outer = ring_inner() - MARK_GAP;
   for (int h = 0; h < 12; h++) {
     bool major = h % 3 == 0;
+    if (opt(OPT_MARKS) == MARKS_NONE || (!major && opt(OPT_MARKS) == MARKS_QUARTERS)) continue;
     int32_t a = TRIG_MAX_ANGLE * h / 12;
     graphics_context_set_stroke_color(ctx, major || more ? GColorLightGray : GColorDarkGray);
     graphics_context_set_stroke_width(ctx, major ? 3 : 2);
@@ -48,11 +55,13 @@ void dial_hands(GContext *ctx, GRect bounds, const struct tm *t, bool seconds) {
   GPoint c = grect_center_point(&bounds);
   int32_t minute = TRIG_MAX_ANGLE * (t->tm_min * 60 + t->tm_sec) / 3600;
   int32_t hour = TRIG_MAX_ANGLE * ((t->tm_hour % 12) * 60 + t->tm_min) / 720;
-  hand(ctx, c, hour, 0, HOUR_LEN, HOUR_W, GColorWhite);
-  hand(ctx, c, minute, 0, MINUTE_LEN, MINUTE_W, GColorWhite);
+  GColor color = kHands[opt(OPT_HANDS) % ARRAY_LENGTH(kHands)];
+  int extra = opt(OPT_BOLD) ? BOLD_EXTRA : 0;
+  hand(ctx, c, hour, 0, HOUR_LEN, HOUR_W + extra, color);
+  hand(ctx, c, minute, 0, MINUTE_LEN, MINUTE_W + extra, color);
   if (seconds) hand(ctx, c, TRIG_MAX_ANGLE * t->tm_sec / 60, -SECOND_TAIL, SECOND_LEN, SECOND_W, GColorRed);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_circle(ctx, c, HUB_R + KEYLINE);
-  graphics_context_set_fill_color(ctx, seconds ? GColorRed : GColorWhite);
+  graphics_context_set_fill_color(ctx, seconds ? GColorRed : color);
   graphics_fill_circle(ctx, c, HUB_R);
 }
