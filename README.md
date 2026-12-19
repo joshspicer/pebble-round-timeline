@@ -23,11 +23,13 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   scattered); the UV index in the WHO's colours (from moderate); and air quality, the US AQI in the EPA's
   colours (from moderate); and an airport's TAF as flight categories in aviationweather.gov's colours
   (MVFR blue, IFR red, LIFR magenta). Like the calendar between events, a track is blank when there's
-  nothing to see: night, dry, mild, calm, clear, good air, VFR. More tracks move the dial in: the text and hands scale
-  with it.
+  nothing to see: night, dry, mild, calm, clear, good air, VFR. A dark hairline down each track ("Track
+  guides") keeps an empty one in sight. More tracks move the dial in: the text and hands scale with it.
 - **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
-  happens: sunrise and sunset, rain or snow starting, events starting, and the high and low of the next
-  12 hours. Each can be turned off.
+  happens: sunrise and sunset, rain or snow starting, events starting, and the high and low of the hours
+  the ring shows. Each can be turned off. Icons are spaced by their widths, and none sits by the pointer
+  or in the ring's last hour, where the 12 hours come round to now again and an icon just behind the hand
+  would read as now.
 - **Now** is where the hour hand points, marked by a pointer at the ring's inner edge and a black notch
   through every track, where the 12 hours start and end.
 - **The middle** has the date above the hub and the next event below it: "14:12 in 5h 20m" over its title
@@ -45,9 +47,10 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`:
 
 - **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
-  each shows, the airport for a TAF track, and daylight colour.
+  each shows, the airport for a TAF track, and daylight colour. A track that repeats another (Daylight
+  with Sky and rain, say) or a TAF track without an airport is flagged on the page.
 - **Icons on the ring:** sunrise and sunset, rain or snow starting, events starting, the high and low.
-- **Readability:** bright at rest, hand colour, bolder hands.
+- **Readability:** bright at rest, hand colour, bolder hands, track guides.
 - **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
 - **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
   either alone, or hidden).

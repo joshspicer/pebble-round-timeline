@@ -1,6 +1,7 @@
 // The settings page the Pebble app opens for the face: a data: URL, so nothing is hosted. It's drawn from
 // config.js SECTIONS: a switch is a checkbox, a text setting a field, a choice whose options have notes is a
-// list to tick, any other choice a menu. Save returns every value through pebblejs://close#<json> (config.js save). The page sets
+// list to tick, any other choice a menu, which warns when it repeats another of its group or needs a setting
+// that's empty (config.js `group`, `covers`, `requires`). Save returns every value through pebblejs://close#<json> (config.js save). The page sets
 // every colour itself, following the phone's light or dark mode, because the Pebble app shows it on its own
 // background (sometimes dark).
 
@@ -20,6 +21,7 @@ var STYLE = [
   '.row .text{flex:1;min-width:0}.row .sub{color:var(--muted);font-size:13px;margin-top:2px}',
   '.check{width:18px;color:var(--accent);font-weight:700}.label{padding:12px 14px 4px;font-weight:600}',
   'select{font:inherit;color:var(--accent);background:none;border:0;max-width:55%;text-align:right}',
+  '.warn{color:#ff9f0a;font-size:13px;margin-top:2px}',
   'input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}',
   'input[type=text]{font:inherit;color:var(--accent);background:none;border:0;width:6em;text-align:right;',
   'text-transform:uppercase}',
@@ -59,9 +61,11 @@ function pageScript(SECTIONS, S) {
     group.appendChild(rows);
     draw();
   }
+  var warns = {};
   function menu(group, s) {
     var row = el('label', 'row'), sel = el('select');
     label(row, s.name, s.sub);
+    warns[s.id] = row.firstChild.appendChild(el('div', 'warn'));
     s.options.forEach(function (o) {
       var opt = el('option', '', o.name);
       opt.value = o.id;
@@ -96,11 +100,32 @@ function pageScript(SECTIONS, S) {
   }
   // Settings shown only while another choice is far enough along (config.js `needs`).
   var needy = [];
-  function shown() {
-    needy.forEach(function (n) {
-      var on = n.of.options.map(function (o) { return o.id; }).indexOf(v[n.s.needs[0]]) >= n.s.needs[1];
-      n.els.forEach(function (e) { e.style.display = on ? '' : 'none'; });
+  function on(s) {
+    if (!s.needs) return true;
+    return all[s.needs[0]].options.map(function (o) { return o.id; }).indexOf(v[s.needs[0]]) >= s.needs[1];
+  }
+  function option(s) { return s.options.filter(function (o) { return o.id === v[s.id]; })[0] || {}; }
+  function covers(o, id) { return (o.covers || []).indexOf(id) >= 0; }
+  // Each menu's warning: it repeats one before it in its group, or what it needs is empty.
+  function warnings() {
+    var seen = [];
+    Object.keys(warns).forEach(function (id) {
+      var s = all[id], o = option(s), words = '';
+      if (on(s) && s.group) {
+        seen.forEach(function (p) {
+          if (words || p.group !== s.group) return;
+          if (v[p.id] === v[s.id] || covers(option(p), v[s.id]) || covers(o, v[p.id])) words = 'Repeats ' + p.short;
+        });
+        seen.push(s);
+      }
+      if (on(s) && !words && o.requires && !String(v[o.requires[0]] || '').trim()) words = o.requires[1];
+      warns[id].textContent = words;
+      warns[id].style.display = words ? '' : 'none';
     });
+  }
+  function shown() {
+    needy.forEach(function (n) { n.els.forEach(function (e) { e.style.display = on(n.s) ? '' : 'none'; }); });
+    warnings();
   }
   var all = {};
   SECTIONS.forEach(function (sec) { sec.settings.forEach(function (s) { all[s.id] = s; }); });
@@ -115,11 +140,12 @@ function pageScript(SECTIONS, S) {
       else if (s.kind === 'text') field(group, s);
       else if (s.options.some(function (o) { return o.sub; })) list(group, s);
       else menu(group, s);
-      if (s.needs) needy.push({ s: s, of: all[s.needs[0]], els: [].slice.call(group.children, before) });
+      if (s.needs) needy.push({ s: s, els: [].slice.call(group.children, before) });
     });
     root.appendChild(group);
   });
   root.addEventListener('change', shown);
+  root.addEventListener('input', warnings);
   shown();
   document.getElementById('save').onclick = function () {
     location.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(v));

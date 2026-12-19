@@ -5,7 +5,7 @@
 // Each field's width in bits (pkjs/config.js width): one for a switch, enough for a choice's options.
 static const uint8_t kWidth[OPT_COUNT] = {
   [OPT_RING] = 1, [OPT_TRACKS] = 2, [OPT_THEME] = 2, [OPT_BRIGHT] = 1, [OPT_HANDS] = 2,
-  [OPT_BOLD] = 1, [OPT_MARKS] = 2, [OPT_SECONDS] = 2, [OPT_TOP] = 3, [OPT_EVENT] = 2, [OPT_GESTURE] = 2,
+  [OPT_BOLD] = 1, [OPT_GUIDES] = 1, [OPT_MARKS] = 2, [OPT_SECONDS] = 2, [OPT_TOP] = 3, [OPT_EVENT] = 2, [OPT_GESTURE] = 2,
   [OPT_MORE_FOR] = 2, [OPT_ALERT] = 2, [OPT_CHIME] = 1, [OPT_DISCONNECT] = 1, [OPT_UPDATE] = 2,
 };
 

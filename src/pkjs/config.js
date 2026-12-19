@@ -7,7 +7,9 @@
 // order; tests/schedule.test.js checks they match). A choice's first option is its default unless `def`
 // says otherwise. `phone: true` settings stay on the phone. `needs: [id, n]` shows a setting only while
 // choice `id` is at its nth option or later (a track past the count is hidden). A text setting is cleaned
-// by its `clean` (empty if it isn't valid).
+// by its `clean` (empty if it isn't valid). Settings in one `group` (the tracks) are warned on the page when
+// they repeat each other: the same option, or one whose `covers` has the other's. An option that
+// `requires` [setting, words] is warned while that setting is empty.
 var page = require('./settings_page');
 var taf = require('./taf');
 
@@ -15,7 +17,9 @@ var KEY = 'round-timeline-settings';
 
 function choice(id, name, options, extra) {
   var s = { id: id, kind: 'choice', name: name, options: options.map(function (o) {
-    return { id: o[0], name: o[1], sub: o[2] };
+    var out = { id: o[0], name: o[1], sub: o[2] };
+    for (var k in o[3]) out[k] = o[3][k];
+    return out;
   }) };
   for (var k in extra) s[k] = extra[k];
   s.def = s.def || s.options[0].id;
@@ -35,14 +39,15 @@ function text(id, name, sub, clean, extra) {
 }
 
 // What a track can show (tracks.js KINDS).
-var KINDS = [['sky', 'Sky and rain'], ['daylight', 'Daylight'], ['rain', 'Rain and snow'], ['calendar', 'Calendar'],
-  ['temperature', 'Temperature'], ['wind', 'Wind'], ['clouds', 'Cloud cover'], ['uv', 'UV index'],
-  ['air', 'Air quality'], ['taf', 'Airport TAF']];
+var KINDS = [['sky', 'Sky and rain', undefined, { covers: ['daylight', 'rain'] }], ['daylight', 'Daylight'],
+  ['rain', 'Rain and snow'], ['calendar', 'Calendar'], ['temperature', 'Temperature'], ['wind', 'Wind'],
+  ['clouds', 'Cloud cover'], ['uv', 'UV index'], ['air', 'Air quality'],
+  ['taf', 'Airport TAF', undefined, { requires: ['airport', 'Set the airport below'] }]];
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
 function trackSetting(i) {
   return choice('track' + (i + 1), i ? 'Track ' + (i + 1) : 'Track 1, outside', KINDS,
-    { phone: true, def: TRACK_DEFAULTS[i], needs: ['tracks', i] });
+    { phone: true, def: TRACK_DEFAULTS[i], needs: ['tracks', i], group: 'track', short: 'Track ' + (i + 1) });
 }
 
 var SECTIONS = [
@@ -60,12 +65,14 @@ var SECTIONS = [
     toggle('pin_sun', 'Sunrise and sunset', '', true, { phone: true }),
     toggle('pin_rain', 'Rain or snow starting', '', true, { phone: true }),
     toggle('pin_events', 'Events starting', '', false, { phone: true }),
-    toggle('pin_temp', 'High and low', 'Of the next 12 hours', true, { phone: true })] },
+    toggle('pin_temp', 'High and low', 'Of the hours on the ring', true, { phone: true })] },
   { title: 'Readability', settings: [
     toggle('bright', 'Bright at rest', 'Full colour and white text all the time: easier to read with the ' +
       'backlight off, but the hands no longer stand out as much'),
     choice('hands', 'Hand colour', [['white', 'White'], ['amber', 'Amber'], ['ice', 'Ice blue']]),
-    toggle('bold', 'Bolder hands', 'Wider hour and minute hands')] },
+    toggle('bold', 'Bolder hands', 'Wider hour and minute hands'),
+    toggle('guides', 'Track guides', 'A hairline along each track, so one with nothing to show still shows ' +
+      'where it is', true)] },
   { title: 'Dial', settings: [
     choice('marks', 'Hour marks', [['all', 'Every hour'], ['quarters', '12, 3, 6 and 9'], ['none', 'None']]),
     choice('seconds', 'Second hand', [['always', 'Always'], ['more', 'In More Info'], ['off', 'Off']],

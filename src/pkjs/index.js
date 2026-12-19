@@ -88,6 +88,10 @@ function context(now, w, a, t) {
   return ctx;
 }
 
+// The icons' high and low are of the hours they can show: the ring's, less the last hour of the full ring
+// (src/c/pins.c BEHIND).
+var PIN_HOURS = { full: 11, ahead: 6 };
+
 // The whole message for a day: events, sun, temperature, every track and the icons.
 function build(ctx, s) {
   ctx.theme = s.theme;
@@ -98,7 +102,7 @@ function build(ctx, s) {
     TEMP: ctx.current === undefined ? '' :
       schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
     PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
-      fahrenheit: s.fahrenheit }))
+      fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
   };
   config.trackKinds(s).forEach(function (k, i) { msg['TRACK' + i] = k ? schedule.encode(tracks.track(k, ctx)) : ''; });
   return msg;

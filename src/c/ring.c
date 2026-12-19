@@ -8,7 +8,8 @@
 // (pkjs/tracks.js): its spans carry their colours, at rest and lit, as two GColor8 bytes in hex. A
 // calendar track's blocks ("e") are coloured here instead, since what's next changes with the time: what's
 // under way and the next to start are lit, later ones dim, and the next turns the theme's accent close to.
-// A black notch at now marks where the 12 hours start and end. The look-ahead style keeps only the next
+// A black notch at now marks where the 12 hours start and end. A track with nothing to show is a gap, and
+// "Track guides" draws a dark hairline down each so it still shows where it is. The look-ahead style keeps only the next
 // 6 hours, each 2 thinner than the last, so what's soon stands out and the rest tapers away. It tapers
 // rather than fades: a colour a step darker is near black on the reflective screen, with no backlight.
 // Arcs are graphics_fill_radial (pebble.h), angles TRIG_MAX_ANGLE a turn from 12 o'clock. At rest the
@@ -80,6 +81,14 @@ static void arc(GContext *ctx, GRect b, time_t now, time_t t0, time_t t1, int in
   }
 }
 
+// A track's guide: a hairline over the ring's hours, down the middle of its thinnest part (the look-ahead
+// tapers), so it runs as one line.
+static void guide(GContext *ctx, GRect b, time_t now, int inset, int width) {
+  int thinnest = s_ahead ? width - (FADE_STEPS - 1) * TAPER : width;
+  int mid = thinnest > 1 ? thinnest / 2 : 0;
+  span_arc(ctx, b, now, now + ring_ahead(), inset + mid, 1, GColorDarkGray);
+}
+
 // A black cut across the tracks, `deg` degrees wide, centred on t.
 static void cut(GContext *ctx, GRect b, time_t t, int deg, int from, int width) {
   int32_t a = ring_angle(t), half = DEG_TO_TRIGANGLE(deg) / 2;
@@ -101,6 +110,7 @@ static void track(GContext *ctx, GRect b, time_t now, int i, bool lit, GColor ac
   const CalendarColors *c = lit ? &kLit : &kRest;
   int inset = track_inset(i), w = track_w(i);
   Span s[MAX_SPANS];
+  if (opt(OPT_GUIDES)) guide(ctx, b, now, inset, w);
   int n = data_spans(SLOT_TRACK0 + i, now, now + AHEAD, s, MAX_SPANS);
   bool next_lit = false;
   for (int k = 0; k < n; k++) {

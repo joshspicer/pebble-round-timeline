@@ -9,11 +9,15 @@
 //   rain, snow           a blue drop, a white flake
 //   an event             a white ring
 //   high, low            the temperature, yellow or ice blue
-// They keep upright, so they read at a glance. One too close to the last (or to now's pointer) is left out.
+// They keep upright, so they read at a glance. One that would touch the last (by their widths) or now's
+// pointer and the hour hand is left out, and so is any in the ring's last hour: there the 12 hours come
+// round to now again, so an icon just behind the hand would read as now.
 #define PIN_IN 11        // the icons' centres, in from the ring's inner edge
 #define BACK_R 8         // the black disc behind each
-#define SPACE_DEG 12     // icons at least this far apart, degrees
-#define NOW_DEG 7        // and this far from now
+#define SPACE_PX 3       // icons at least this far apart, edge to edge
+#define NOW_PX 12        // and this far from now, edge to centre
+#define BEHIND 3600      // none in the ring's last this long
+#define FULL (12 * 3600) // the whole ring
 #define MAX_PINS 12
 
 static GFont s_font;
@@ -54,13 +58,27 @@ static void ring_icon(GContext *ctx, GPoint p) {
   graphics_draw_circle(ctx, p, 3);
 }
 
-// "39°" on a black pill.
-static void degrees(GContext *ctx, GPoint p, const char *value, GColor color) {
+static bool is_pill(const char *t) { return t[0] == 'H' || t[0] == 'L'; }
+
+// "39°" for a high or low's text ("H39").
+static GSize pill_size(const char *t, char *text, size_t size) {
+  snprintf(text, size, "%s\xc2\xb0", t + 1);
+  GSize s = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 40, 20), GTextOverflowModeFill,
+                                                  GTextAlignmentCenter);
+  return GSize(s.w + 4, 14);
+}
+
+// How far an icon reaches along the ring from its centre.
+static int reach(const char *t) {
   char text[8];
-  snprintf(text, sizeof(text), "%s\xc2\xb0", value);
-  GSize size = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 40, 20), GTextOverflowModeFill,
-                                                     GTextAlignmentCenter);
-  GRect box = GRect(p.x - size.w / 2 - 2, p.y - 7, size.w + 4, 14);
+  return is_pill(t) ? pill_size(t, text, sizeof(text)).w / 2 : BACK_R;
+}
+
+// "39°" on a black pill.
+static void degrees(GContext *ctx, GPoint p, const char *t, GColor color) {
+  char text[8];
+  GSize size = pill_size(t, text, sizeof(text));
+  GRect box = GRect(p.x - size.w / 2, p.y - 7, size.w, 14);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, box, 4, GCornersAll);
   graphics_context_set_text_color(ctx, color);
@@ -68,27 +86,32 @@ static void degrees(GContext *ctx, GPoint p, const char *value, GColor color) {
                      GTextAlignmentCenter, NULL);
 }
 
-static int32_t apart(int32_t a, int32_t b) {
+// Px along the ring (radius r) between angles a and b, the short way round.
+static int apart_px(int32_t a, int32_t b, int r) {
   int32_t d = (a - b) % TRIG_MAX_ANGLE;
   if (d < 0) d += TRIG_MAX_ANGLE;
-  return d > TRIG_MAX_ANGLE / 2 ? TRIG_MAX_ANGLE - d : d;
+  if (d > TRIG_MAX_ANGLE / 2) d = TRIG_MAX_ANGLE - d;
+  return (int)((int64_t)d * r * 6283 / 1000 / TRIG_MAX_ANGLE); // 2π r per turn
 }
 
 void pins_draw(GContext *ctx, GRect bounds, time_t now) {
   Span pins[MAX_PINS];
-  int n = data_points(SLOT_PINS, now, now + ring_ahead(), pins, MAX_PINS);
+  time_t ahead = ring_ahead() < FULL - BEHIND ? ring_ahead() : FULL - BEHIND;
+  int n = data_points(SLOT_PINS, now, now + ahead, pins, MAX_PINS);
   GPoint c = grect_center_point(&bounds);
   int r = ring_inner() - PIN_IN;
-  int32_t last = ring_angle(now), now_a = last;
-  bool any = false;
+  int32_t now_a = ring_angle(now), last = 0;
+  int last_reach = -1; // none drawn yet
   for (int i = 0; i < n; i++) {
-    int32_t a = ring_angle(pins[i].from);
-    if (apart(a, now_a) < DEG_TO_TRIGANGLE(NOW_DEG) || (any && apart(a, last) < DEG_TO_TRIGANGLE(SPACE_DEG))) continue;
-    last = a;
-    any = true;
-    GPoint p = { c.x + sin_lookup(a) * r / TRIG_MAX_RATIO, c.y - cos_lookup(a) * r / TRIG_MAX_RATIO };
     const char *t = pins[i].text;
-    if (t[0] != 'H' && t[0] != 'L') {
+    int32_t a = ring_angle(pins[i].from);
+    int half = reach(t);
+    if (apart_px(a, now_a, r) < half + NOW_PX) continue;
+    if (last_reach >= 0 && apart_px(a, last, r) < last_reach + half + SPACE_PX) continue;
+    last = a;
+    last_reach = half;
+    GPoint p = { c.x + sin_lookup(a) * r / TRIG_MAX_RATIO, c.y - cos_lookup(a) * r / TRIG_MAX_RATIO };
+    if (!is_pill(t)) {
       graphics_context_set_fill_color(ctx, GColorBlack);
       graphics_fill_circle(ctx, p, BACK_R);
     }
@@ -98,8 +121,8 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
       case 'D': drop(ctx, p); break;
       case 'F': flake(ctx, p); break;
       case 'E': ring_icon(ctx, p); break;
-      case 'H': degrees(ctx, p, t + 1, GColorChromeYellow); break;
-      case 'L': degrees(ctx, p, t + 1, GColorCeleste); break;
+      case 'H': degrees(ctx, p, t, GColorChromeYellow); break;
+      case 'L': degrees(ctx, p, t, GColorCeleste); break;
       default: break;
     }
   }

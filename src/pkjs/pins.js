@@ -2,17 +2,16 @@
 //   R  sunrise          S  sunset
 //   D  rain starts      F  snow starts
 //   E  an event starts
-//   H43 / L28           the high and the low of the next 12 hours, in the settings' unit
+//   H43 / L28           the high and the low of the hours the ring shows, in the settings' unit
 // Which kinds come is the settings' (config.js "Icons"). Pure functions: tests/schedule.test.js runs them.
 var schedule = require('./schedule');
 
 var AHEAD = 24 * 3600;
-var TEMP_HOURS = 12;    // the high and low are of the ring's 12 hours
 var TEMP_SPREAD = 3;    // ...and only when they're at least this far apart, in the unit shown
 
 function degrees(c, fahrenheit) { return Math.round(fahrenheit ? c * 9 / 5 + 32 : c); }
 
-// ctx as tracks.js; on: { sun, rain, events, temp, fahrenheit }.
+// ctx as tracks.js; on: { sun, rain, events, temp, fahrenheit, hours (the high and low's, default 11) }.
 function pins(ctx, on) {
   var now = ctx.now, out = [];
   var soon = function (t) { return t > now && t <= now + AHEAD; };
@@ -24,7 +23,7 @@ function pins(ctx, on) {
   }
   if (on.events) (ctx.events || []).forEach(function (e) { if (soon(e[0])) out.push([e[0], 'E']); });
   if (on.temp) {
-    var hours = ctx.hourly.filter(function (h) { return h.start > now && h.start <= now + TEMP_HOURS * 3600 && h.temp !== null; });
+    var hours = ctx.hourly.filter(function (h) { return h.start > now && h.start <= now + (on.hours || 11) * 3600 && h.temp !== null; });
     if (hours.length) {
       var hi = hours[0], lo = hours[0];
       hours.forEach(function (h) { if (h.temp > hi.temp) hi = h; if (h.temp < lo.temp) lo = h; });
