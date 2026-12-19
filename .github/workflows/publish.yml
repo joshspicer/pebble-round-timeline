@@ -130,8 +130,11 @@ jobs:
           TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://appstore-api.repebble.com" | jq -r .value)
           uuid=$(unzip -p pebble-round-timeline.pbw appinfo.json | jq -r '.uuid | ascii_downcase')
-          if ! curl -fsS -H "Authorization: Bearer $TOKEN" https://appstore-api.repebble.com/api/v1/developer/me \
-              | jq -e --arg u "$uuid" '.app_lookup.by_app_uuid | to_entries | any(.key | ascii_downcase == $u)' > /dev/null; then
+          if ! me=$(curl -fsS -H "Authorization: Bearer $TOKEN" https://appstore-api.repebble.com/api/v1/developer/me); then
+            echo "::error::The appstore didn't accept this workflow's token: turn on \"Publish from GitHub Actions\" for the app in the appstore dashboard."
+            exit 1
+          fi
+          if ! jq -e --arg u "$uuid" '.app_lookup.by_app_uuid | to_entries | any(.key | ascii_downcase == $u)' <<< "$me" > /dev/null; then
             echo "::error::The appstore has no app with UUID $uuid yet, and a workflow can't create one. Publish the first release signed in (pebble login, then pebble publish), then tag v$VERSION."
             exit 1
           fi
