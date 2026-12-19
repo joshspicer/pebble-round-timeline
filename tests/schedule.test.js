@@ -115,6 +115,18 @@ test('tracks: layers overlay, neighbours of one colour join, gaps stay gaps', fu
   assert.strictEqual(sky[0][1], tracks.code(tracks.rgb(0, 1, 2), tracks.rgb(1, 1, 3))); // raining now
 });
 
+test('tracks: nothing to see is a blank track, as the calendar is with no events', function () {
+  var tracks = require('../src/pkjs/tracks'), now = 1797480000, hourly = [], air = [];
+  for (var h = 0; h < 26; h++) {
+    hourly.push({ start: now + h * 3600, temp: 18, wind: 10, cloud: 10, uv: 1 });
+    air.push({ start: now + h * 3600, aqi: 30 });
+  }
+  // A dry, mild, calm, clear night with good air, the sun not up for the next day.
+  var ctx = { now: now, theme: 'amber', rainMin: 0.1, sun: [], slots: [{ start: now, mm: 0, snowCm: 0 }],
+    hourly: hourly, air: air, events: [] };
+  tracks.KINDS.forEach(function (k) { assert.deepStrictEqual(tracks.track(k, ctx), [], k); });
+});
+
 test('icons: sun, rain starting, events, and the high and low', function () {
   var pins = require('../src/pkjs/pins');
   var ctx = { now: 0, rainMin: 0.1, sun: [[3600, 'Sunrise'], [7200, 'Sunset']], events: [[-60, 'Now', 600], [1800, 'Later', 2400]],

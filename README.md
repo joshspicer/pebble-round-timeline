@@ -12,16 +12,18 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 
 - **The ring is 1 to 4 tracks** on the 12-hour dial (`src/c/ring.c`), each showing one kind of data
   (`src/pkjs/tracks.js`). By default, two:
-  - **sky and rain**, outside: night as a grey track, daylight over it from sunrise to sunset, and rain
-    (blue) or snow (white) cut into it;
+  - **sky and rain**, outside: daylight from sunrise to sunset, and rain (blue) or snow (white) cut into
+    it, by day or night;
   - **your calendar**, inside it: each event a block for its length, with a black cut where one meets the
     next. What's under way and the next event (the one the face names) are lit, later ones dim, and the
     next turns the accent colour in its last 15 minutes.
 
-  The other kinds: daylight alone; rain and snow by how heavy; temperature, cold blue to hot red; wind by
-  the Beaufort scale (from a moderate breeze); cloud cover by oktas (from scattered); the UV index in the
-  WHO's colours (from moderate); and air quality, the US AQI in the EPA's colours. More tracks move the dial
-  in: the text and hands scale with it.
+  The other kinds: daylight alone; rain and snow by how heavy; temperature, below 10° in blues and above
+  25° in yellow to red; wind by the Beaufort scale (from a moderate breeze); cloud cover by oktas (from
+  scattered); the UV index in the WHO's colours (from moderate); and air quality, the US AQI in the EPA's
+  colours (from moderate). Like the calendar between events, a track is blank when there's nothing to
+  see: night, dry, mild, calm, clear, good air. More tracks move the dial in: the text and hands scale
+  with it.
 - **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
   happens: sunrise and sunset, rain or snow starting, events starting, and the high and low of the next
   12 hours. Each can be turned off.

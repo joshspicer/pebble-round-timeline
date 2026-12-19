@@ -2,12 +2,12 @@ Your next 12 hours, around the edge of the dial. Built for Pebble Round 2.
 
 The hour hand points at now, and the ring runs from there round to the same place 12 hours on:
 
-- The sky, outside: daylight from sunrise to sunset over a grey night, with rain and snow cut into it when they're on the way.
+- The sky, outside: daylight from sunrise to sunset, with rain and snow cut into it when they're on the way.
 - Your calendar, inside it: each event as a block for its length. What's under way and what's next are lit, and the next one turns amber in its last 15 minutes.
 - In the middle: the date, and your next event with a countdown ("14:12 in 5h 20m").
 - Icons at the spot, just inside the ring: sunrise and sunset, rain or snow starting, the day's high and low, and (if you like) your events.
 
-Choose 1 to 4 tracks and what each shows: sky and rain, daylight, rain and snow, your calendar, temperature, wind, cloud cover, the UV index or air quality.
+Choose 1 to 4 tracks and what each shows: sky and rain, daylight, rain and snow, your calendar, temperature, wind, cloud cover, the UV index or air quality. A track stays blank until there's something to see: rain, a cold snap or heat, a strong wind, cloud, high UV or poor air.
 
 White hands with black keylines read even with the backlight off. Flick your wrist twice for More Info (the first flick lights the screen, as usual): the ring brightens, the temperature and the next sunrise or sunset come up, and the face names the event after next.
 

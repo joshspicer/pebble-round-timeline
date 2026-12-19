@@ -13,7 +13,6 @@ function rgb(r, g, b) { return 0xC0 | r << 4 | g << 2 | b; }
 function hex(v) { return (v < 16 ? '0' : '') + v.toString(16).toUpperCase(); }
 function code(rest, lit) { return hex(rest) + hex(lit); }
 
-var NIGHT = code(rgb(1, 1, 1), rgb(1, 1, 1));
 var DAY = { amber: code(rgb(2, 1, 0), rgb(3, 2, 0)), green: code(rgb(0, 2, 0), rgb(1, 3, 1)),
   rose: code(rgb(2, 1, 1), rgb(3, 2, 2)) };
 var RAIN = code(rgb(0, 1, 2), rgb(1, 1, 3)), SNOW = code(rgb(2, 2, 2), rgb(3, 3, 3));
@@ -29,10 +28,9 @@ function band(bands, v) {
 // Rain in 15 minutes (mm), from light to heavy, brighter as it gets heavier; snow is white.
 var RAIN_BANDS = [{ upTo: 1, code: RAIN }, { upTo: 2.5, code: code(rgb(0, 2, 3), rgb(1, 2, 3)) },
   { code: code(rgb(1, 2, 3), rgb(2, 3, 3)) }];
-// Temperature (°C), cold blue to hot red.
+// Temperature (°C): freezing and cold in blues, mild (10-25) a gap, warm to hot in yellow, orange, red.
 var TEMP_BANDS = [{ upTo: 0, code: code(rgb(0, 2, 3), rgb(2, 3, 3)) }, { upTo: 10, code: code(rgb(1, 2, 2), rgb(1, 3, 3)) },
-  { upTo: 18, code: code(rgb(0, 2, 0), rgb(1, 3, 1)) }, { upTo: 25, code: YELLOW }, { upTo: 32, code: ORANGE },
-  { code: RED }];
+  { upTo: 25, code: '' }, { upTo: 28, code: YELLOW }, { upTo: 32, code: ORANGE }, { code: RED }];
 // Wind (km/h) by the Beaufort scale (Met Office): up to a gentle breeze (force 3) is a gap, then moderate
 // and fresh (4-5), strong (6-7), gale (8-9), storm (10+).
 var WIND_BANDS = [{ upTo: 20, code: '' }, { upTo: 39, code: code(rgb(2, 2, 2), rgb(3, 3, 3)) },
@@ -44,9 +42,9 @@ var CLOUD_BANDS = [{ upTo: 25, code: '' }, { upTo: 62, code: code(rgb(1, 1, 1), 
 // high (6-7), very high (8-10), extreme (11+).
 var UV_BANDS = [{ upTo: 3, code: '' }, { upTo: 6, code: YELLOW }, { upTo: 8, code: ORANGE }, { upTo: 11, code: RED },
   { code: VIOLET }];
-// US AQI in the EPA's colours (AirNow, "AQI Basics"): good, moderate, unhealthy for sensitive groups,
-// unhealthy, very unhealthy, hazardous.
-var AIR_BANDS = [{ upTo: 51, code: code(rgb(0, 2, 0), rgb(0, 3, 0)) }, { upTo: 101, code: YELLOW },
+// US AQI in the EPA's colours (AirNow, "AQI Basics"): good is a gap, then moderate, unhealthy for
+// sensitive groups, unhealthy, very unhealthy, hazardous.
+var AIR_BANDS = [{ upTo: 51, code: '' }, { upTo: 101, code: YELLOW },
   { upTo: 151, code: ORANGE }, { upTo: 201, code: RED }, { upTo: 301, code: VIOLET },
   { code: code(rgb(2, 0, 1), rgb(2, 0, 1)) }];
 
@@ -104,15 +102,16 @@ function steps(rows, key, step, bands) {
   });
 }
 
+// Each kind shows only what's worth a look; the rest (night, mild, calm, clear, good air) is a gap, as a
+// calendar track is between events.
 // ctx: { now, theme, rainMin, sun: [[t, 'Sunrise'|'Sunset']], slots: [{start, mm, snowCm}],
 //        hourly: [{start, temp, wind, cloud, uv}], air: [{start, aqi}], events: [[start, title, end]] }
 var KINDS = {
   sky: function (ctx) {
-    return [rainSpells(ctx), paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber),
-      [{ start: ctx.now, end: ctx.now + SPAN, text: NIGHT }]];
+    return [rainSpells(ctx), paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber)];
   },
   daylight: function (ctx) {
-    return [paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber), [{ start: ctx.now, end: ctx.now + SPAN, text: NIGHT }]];
+    return [paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber)];
   },
   rain: function (ctx) {
     return [ctx.slots.filter(function (s) { return s.mm >= ctx.rainMin; }).map(function (s) {
