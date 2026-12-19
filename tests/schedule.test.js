@@ -140,6 +140,14 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   assert.deepStrictEqual(taf.periods(report), [{ start: 0, end: 100, category: 'MVFR' },
     { start: 100, end: 300, category: 'IFR' }, { start: 300, end: 400, category: 'VFR' }]);
   assert.deepStrictEqual(taf.periods(undefined), []);
+  // The METAR's hour comes first, its category given or worked out; the TAF carries on after it.
+  assert.deepStrictEqual(taf.timeline({ obsTime: 50, fltCat: 'LIFR' }, report).map(function (p) {
+    return [p.start, p.end, p.category];
+  }), [[50, 3650, 'LIFR']]);
+  assert.deepStrictEqual(taf.timeline({ obsTime: -3550, clouds: [{ cover: 'OVC', base: 700 }] }, report)[0],
+    { start: -3550, end: 50, category: 'IFR' });
+  assert.deepStrictEqual(taf.timeline({ obsTime: -3550 }, report)[1], { start: 50, end: 100, category: 'MVFR' });
+  assert.deepStrictEqual(taf.timeline(null, report), taf.periods(report));
   assert.deepStrictEqual(['kpae', ' sea ', 'EGLL', 'K1', 'KPAE!'].map(taf.airport), ['KPAE', 'KSEA', 'EGLL', '', '']);
   // On the track VFR is a gap; settings clean the airport.
   var lines = require('../src/pkjs/tracks').track('taf', { now: 0, taf: taf.periods(report) });

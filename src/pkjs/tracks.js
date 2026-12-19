@@ -48,7 +48,7 @@ var AIR_BANDS = [{ upTo: 51, code: '' }, { upTo: 101, code: YELLOW },
   { upTo: 151, code: ORANGE }, { upTo: 201, code: RED }, { upTo: 301, code: VIOLET },
   { code: code(rgb(2, 0, 1), rgb(2, 0, 1)) }];
 
-// Flight categories (taf.js) in aviationweather.gov's colours: MVFR blue, IFR red, LIFR magenta; VFR is a gap.
+// Flight categories (taf.js: the METAR's hour, then the TAF) in aviationweather.gov's colours: MVFR blue, IFR red, LIFR magenta; VFR is a gap.
 var FLIGHT = { MVFR: code(rgb(0, 1, 3), rgb(0, 2, 3)), IFR: RED, LIFR: VIOLET, VFR: '' };
 
 // Layers of intervals [{start, end, text}], the first on top, as one track's spans from..to: each piece

@@ -42,7 +42,7 @@ function text(id, name, sub, clean, extra) {
 var KINDS = [['sky', 'Sky and rain', undefined, { covers: ['daylight', 'rain'] }], ['daylight', 'Daylight'],
   ['rain', 'Rain and snow'], ['calendar', 'Calendar'], ['temperature', 'Temperature'], ['wind', 'Wind'],
   ['clouds', 'Cloud cover'], ['uv', 'UV index'], ['air', 'Air quality'],
-  ['taf', 'Airport TAF', undefined, { requires: ['airport', 'Set the airport below'] }]];
+  ['taf', 'METAR + TAF', undefined, { requires: ['airport', 'Set the airport below'] }]];
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
 function trackSetting(i) {
@@ -58,7 +58,7 @@ var SECTIONS = [
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
       { def: 'two', sub: 'More tracks make the dial inside a little smaller' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
-    text('airport', 'Airport', 'For an Airport TAF track: its ICAO code, such as KPAE', taf.airport,
+    text('airport', 'Airport', 'For a METAR + TAF track: its ICAO code, such as KPAE', taf.airport,
       { phone: true, placeholder: 'ICAO' }),
     choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
   { title: 'Icons on the ring', settings: [

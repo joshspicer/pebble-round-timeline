@@ -1,6 +1,6 @@
 // Phone side of Round Timeline (PebbleKit JS). It gathers the day ahead (sunrise and sunset, rain, the
-// hourly weather and air quality from Open-Meteo, no key; an airport's TAF from aviationweather.gov, no
-// key, taf.js; events from the phone's calendar, sources.js),
+// hourly weather and air quality from Open-Meteo, no key; an airport's METAR and TAF from
+// aviationweather.gov, no key, taf.js; events from the phone's calendar, sources.js),
 // works out the ring's tracks (tracks.js) and icons (pins.js) as the settings say (config.js), and sends
 // them as schedules (schedule.js). Sent on start, when the calendar changes, and whenever the face asks
 // (REFRESH: as often as the settings say, with More Info, on reconnect). README.md lists every message key.
@@ -54,11 +54,13 @@ function airURL(lat, lon) {
   return 'https://air-quality-api.open-meteo.com/v1/air-quality?' + where(lat, lon) + '&hourly=us_aqi&forecast_days=2';
 }
 
-// The airport's TAF (aviationweather.gov Data API, "TAF" endpoint; JSON, a list with one entry per TAF).
-function tafURL(id) { return 'https://aviationweather.gov/api/data/taf?ids=' + id + '&format=json'; }
+// The airport's latest METAR or TAF (aviationweather.gov Data API, `kind` metar or taf; JSON, a list with
+// one entry per report).
+function reportURL(kind, id) { return 'https://aviationweather.gov/api/data/' + kind + '?ids=' + id + '&format=json'; }
 
-// The answers (Open-Meteo's weather and air, the TAF list) as the context tracks.js and pins.js take.
-function context(now, w, a, t) {
+// The answers (Open-Meteo's weather and air; the airport's METAR and TAF lists, as `airport`) as the
+// context tracks.js and pins.js take.
+function context(now, w, a, airport) {
   var off = (w && w.utc_offset_seconds) || 0, ctx = { now: now, sun: [], slots: [], hourly: [], air: [] };
   if (w && w.daily) {
     (w.daily.sunrise || []).forEach(function (r, i) {
@@ -84,7 +86,7 @@ function context(now, w, a, t) {
     ctx.air = a.hourly.time.map(function (t, i) { return { start: unix(t, aoff), aqi: a.hourly.us_aqi[i] }; });
   }
   if (w && w.current) ctx.current = w.current.temperature_2m;
-  ctx.taf = taf.periods(t && t[0]);
+  ctx.taf = taf.timeline(airport.metar && airport.metar[0], airport.taf && airport.taf[0]);
   return ctx;
 }
 
@@ -146,16 +148,20 @@ function refresh() {
   if (sample()) { send(build(demo.context(now), s)); return; }
   // Each answer it needs, then the day from them all; one it doesn't need is null.
   var want = function (needed, url, done) { if (needed) get(url, done); else done(null); };
-  var done = function (w, a, t) {
-    last = context(Date.now() / 1000, w, a, t);
+  var airport = {}, done = function (w, a) {
+    last = context(Date.now() / 1000, w, a, airport);
     last.events = sources.list();
     send(build(last, s));
   };
-  want(kinds.indexOf('taf') >= 0 && s.airport, tafURL(s.airport), function (t) {
-    position(function (lat, lon) {
-      if (lat === null) { done(null, null, t); return; }
-      get(weatherURL(lat, lon), function (w) {
-        want(kinds.indexOf('air') >= 0, airURL(lat, lon), function (a) { done(w, a, t); });
+  var reports = kinds.indexOf('taf') >= 0 && s.airport;
+  want(reports, reportURL('metar', s.airport), function (m) {
+    want(reports, reportURL('taf', s.airport), function (t) {
+      airport = { metar: m, taf: t };
+      position(function (lat, lon) {
+        if (lat === null) { done(null, null); return; }
+        get(weatherURL(lat, lon), function (w) {
+          want(kinds.indexOf('air') >= 0, airURL(lat, lon), function (a) { done(w, a); });
+        });
       });
     });
   });

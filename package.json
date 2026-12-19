@@ -1,7 +1,7 @@
 {
   "name": "pebble-round-timeline",
   "author": "Josh Spicer",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "keywords": [
     "pebble-app"
   ],
@@ -55,7 +55,7 @@
             "aviationweather.gov"
           ]
         },
-        "reason": "To get the weather and air quality for the next day, and an airport's forecast if a track shows it",
+        "reason": "To get the weather and air quality for the next day, and an airport's METAR and TAF if a track shows them",
         "required": true
       },
       {

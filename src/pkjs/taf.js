@@ -1,7 +1,12 @@
-// An airport's TAF as flight categories over time, for the TAF track (tracks.js). The TAF comes from the
-// aviationweather.gov Data API (/api/data/taf?format=json: fcsts [{timeFrom, timeTo, fcstChange, visib,
-// clouds [{cover, base}]}], validTimeTo; unix seconds, ft, statute miles). Pure functions (no Pebble
-// APIs): tests/schedule.test.js runs them in node.
+// An airport's METAR and TAF as flight categories over time, for the METAR + TAF track (tracks.js): what
+// the METAR saw for the hour it stands, then what the TAF forecasts. Both come from the aviationweather.gov
+// Data API: /api/data/metar?format=json (obsTime, fltCat, visib, clouds [{cover, base}]) and
+// /api/data/taf?format=json (fcsts [{timeFrom, timeTo, fcstChange, visib, clouds}], validTimeTo); unix
+// seconds, ft, statute miles. Pure functions (no Pebble APIs): tests/schedule.test.js runs them in node.
+
+// Routine METARs are hourly (Federal Meteorological Handbook No. 1), so one stands for an hour.
+var METAR_FOR = 3600;
+var CATEGORIES = ['VFR', 'MVFR', 'IFR', 'LIFR'];
 
 // The flight categories as aviationweather.gov draws them: LIFR, ceiling below 500 ft or visibility below
 // 1 SM; IFR below 1,000 ft or 3 SM; MVFR 1,000 to 3,000 ft or 3 to 5 SM; VFR above both.
@@ -49,6 +54,23 @@ function periods(taf) {
   return out;
 }
 
+// The METAR's category from its observation for the hour it stands; null for none.
+function observed(m) {
+  if (!m || typeof m.obsTime !== 'number') return null;
+  var cat = CATEGORIES.indexOf(m.fltCat) >= 0 ? m.fltCat : category(ceiling(m.clouds || []), miles(m.visib));
+  return { start: m.obsTime, end: m.obsTime + METAR_FOR, category: cat };
+}
+
+// The track's periods: the METAR's hour, then the TAF's from where it ends (all the TAF without one).
+function timeline(metar, taf) {
+  var now = observed(metar), out = now ? [now] : [];
+  periods(taf).forEach(function (p) {
+    var start = now ? Math.max(p.start, now.end) : p.start;
+    if (p.end > start) out.push({ start: start, end: p.end, category: p.category });
+  });
+  return out;
+}
+
 // ICAO identifiers are four letters or digits; a three-letter US one gets its K. Anything else: none.
 function airport(id) {
   var s = String(id || '').trim().toUpperCase();
@@ -56,4 +78,4 @@ function airport(id) {
   return /^[A-Z0-9]{4}$/.test(s) ? s : '';
 }
 
-module.exports = { periods: periods, category: category, airport: airport };
+module.exports = { timeline: timeline, observed: observed, periods: periods, category: category, airport: airport };
