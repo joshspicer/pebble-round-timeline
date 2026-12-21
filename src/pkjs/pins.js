@@ -3,6 +3,7 @@
 //   D  rain starts      F  snow starts
 //   E  an event starts
 //   H43 / L28           the high and the low of the hours the ring shows, in the settings' unit
+//   CIFR                the flight category changing (taf.js: MVFR, IFR, LIFR, or back to VFR)
 // Which kinds come is the settings' (config.js "Icons"). Pure functions: tests/schedule.test.js runs them.
 var schedule = require('./schedule');
 
@@ -11,7 +12,7 @@ var TEMP_SPREAD = 3;    // ...and only when they're at least this far apart, in 
 
 function degrees(c, fahrenheit) { return Math.round(fahrenheit ? c * 9 / 5 + 32 : c); }
 
-// ctx as tracks.js; on: { sun, rain, events, temp, fahrenheit, hours (the high and low's, default 11) }.
+// ctx as tracks.js; on: { sun, rain, events, temp, flight, fahrenheit, hours (the high and low's, default 11) }.
 function pins(ctx, on) {
   var now = ctx.now, out = [];
   var soon = function (t) { return t > now && t <= now + AHEAD; };
@@ -22,6 +23,11 @@ function pins(ctx, on) {
     });
   }
   if (on.events) (ctx.events || []).forEach(function (e) { if (soon(e[0])) out.push([e[0], 'E']); });
+  if (on.flight) {
+    (ctx.taf || []).forEach(function (p, i, all) {
+      if (i && soon(p.start) && p.category !== all[i - 1].category) out.push([p.start, 'C' + p.category]);
+    });
+  }
   if (on.temp) {
     var hours = ctx.hourly.filter(function (h) { return h.start > now && h.start <= now + (on.hours || 11) * 3600 && h.temp !== null; });
     if (hours.length) {

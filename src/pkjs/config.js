@@ -58,14 +58,15 @@ var SECTIONS = [
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
       { def: 'two', sub: 'More tracks make the dial inside a little smaller' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
-    text('airport', 'Airport', 'For a METAR + TAF track: its ICAO code, such as KPAE', taf.airport,
+    text('airport', 'Airport', 'For a METAR + TAF track or icons: its ICAO code, such as KPAE', taf.airport,
       { phone: true, placeholder: 'ICAO' }),
     choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
   { title: 'Icons on the ring', settings: [
     toggle('pin_sun', 'Sunrise and sunset', '', true, { phone: true }),
     toggle('pin_rain', 'Rain or snow starting', '', true, { phone: true }),
     toggle('pin_events', 'Events starting', '', false, { phone: true }),
-    toggle('pin_temp', 'High and low', 'Of the hours on the ring', true, { phone: true })] },
+    toggle('pin_temp', 'High and low', 'Of the hours on the ring', true, { phone: true }),
+    toggle('pin_flight', 'Flight category changes', 'At the airport set above', true, { phone: true })] },
   { title: 'Readability', settings: [
     toggle('bright', 'Bright at rest', 'Full colour and white text all the time: easier to read with the ' +
       'backlight off, but the hands no longer stand out as much'),
@@ -163,7 +164,21 @@ function trackKinds(v) {
   return TRACK_DEFAULTS.map(function (d, i) { return i < n ? v['track' + (i + 1)] : null; });
 }
 
-function pageURL() { return page.url(load(), SECTIONS); }
+// The page, with notes from the phone on the values it last used ({ id: { value, text, warn } }), each shown
+// while its setting still has that value.
+function pageURL(notes) {
+  var v = load(), sections = SECTIONS.map(function (sec) {
+    return { title: sec.title, settings: sec.settings.map(function (s) {
+      var n = notes && notes[s.id];
+      if (!n || n.value !== v[s.id]) return s;
+      var out = {};
+      Object.keys(s).forEach(function (k) { out[k] = s[k]; });
+      out.note = n;
+      return out;
+    }) };
+  });
+  return page.url(v, sections);
+}
 
 module.exports = { KINDS: KINDS, trackKinds: trackKinds, load: load, save: save, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
   width: width, defaults: function () { return checked(null); } };

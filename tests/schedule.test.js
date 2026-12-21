@@ -108,7 +108,7 @@ test('tracks: layers overlay, neighbours of one colour join, gaps stay gaps', fu
   tracks.KINDS.forEach(function (k) {
     var lines = tracks.track(k, ctx);
     assert.ok(lines.length, k);
-    lines.forEach(function (l) { assert.ok(/^([0-9A-F]{4}|e|)$/.test(l[1]), k + ': ' + l[1]); });
+    lines.forEach(function (l) { assert.ok(/^([0-9A-F]{4}){0,2}$|^e$/.test(l[1]), k + ': ' + l[1]); });
     assert.ok(schedule.utf8Length(schedule.encode(lines)) <= 255);
   });
   var sky = tracks.track('sky', ctx);
@@ -135,7 +135,7 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   var report = { validTimeTo: 400, fcsts: [
     { timeFrom: 0, timeTo: 100, visib: '6+', clouds: [{ cover: 'BKN', base: 2500 }, { cover: 'FEW', base: 300 }] },
     { timeFrom: 100, timeTo: 300, fcstChange: 'BECMG', visib: 2 },          // the ceiling carries on: IFR
-    { timeFrom: 150, timeTo: 200, fcstChange: 'TEMPO', visib: 0.5 },        // only possible: left out
+    { timeFrom: 150, timeTo: 200, fcstChange: 'TEMPO', visib: 0.5 },        // only possible
     { timeFrom: 300, timeTo: 400, fcstChange: 'FM', visib: '6+', clouds: [] }] };
   assert.deepStrictEqual(taf.periods(report), [{ start: 0, end: 100, category: 'MVFR' },
     { start: 100, end: 300, category: 'IFR' }, { start: 300, end: 400, category: 'VFR' }]);
@@ -145,6 +145,14 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
     { timeFrom: 0, timeTo: 300, visib: 2, clouds: [] },
     { timeFrom: 100, timeTo: 200, fcstChange: 'BECMG', visib: '6+' }] }),
   [{ start: 0, end: 200, category: 'IFR' }, { start: 200, end: 300, category: 'VFR' }]);
+  // A TEMPO or PROB group takes what it leaves out from the main line; one no worse than it adds nothing.
+  var tempo = { validTimeTo: 300, fcsts: [{ timeFrom: 0, timeTo: 300, visib: '6+', clouds: [{ cover: 'OVC', base: 2000 }] },
+    { timeFrom: 0, timeTo: 100, fcstChange: 'TEMPO', clouds: [{ cover: 'SCT', base: 5000 }] },
+    { timeFrom: 100, timeTo: 200, fcstChange: 'PROB', visib: 2 }] };
+  assert.deepStrictEqual(taf.timeline(null, tempo), [{ start: 0, end: 100, category: 'MVFR' },
+    { start: 100, end: 200, category: 'MVFR', possible: 'IFR' }, { start: 200, end: 300, category: 'MVFR' }]);
+  assert.deepStrictEqual(require('../src/pkjs/tracks').track('taf', { now: 0, taf: [{ start: 0, end: 100, category: 'VFR',
+    possible: 'IFR' }] }).map(function (l) { return l[1]; }), ['0000E0F0', '']);
   // The METAR's hour comes first, its category given or worked out; the TAF carries on after it.
   assert.deepStrictEqual(taf.timeline({ obsTime: 50, fltCat: 'LIFR' }, report).map(function (p) {
     return [p.start, p.end, p.category];
@@ -152,7 +160,10 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   assert.deepStrictEqual(taf.timeline({ obsTime: -3550, clouds: [{ cover: 'OVC', base: 700 }] }, report)[0],
     { start: -3550, end: 50, category: 'IFR' });
   assert.deepStrictEqual(taf.timeline({ obsTime: -3550 }, report)[1], { start: 50, end: 100, category: 'MVFR' });
-  assert.deepStrictEqual(taf.timeline(null, report), taf.periods(report));
+  // TEMPO and PROB are only possible: kept apart from the main line, where they're worse than it.
+  assert.deepStrictEqual(taf.timeline(null, report), [{ start: 0, end: 100, category: 'MVFR' },
+    { start: 100, end: 150, category: 'IFR' }, { start: 150, end: 200, category: 'IFR', possible: 'LIFR' },
+    { start: 200, end: 300, category: 'IFR' }, { start: 300, end: 400, category: 'VFR' }]);
   assert.deepStrictEqual(['kpae', ' sea ', 'EGLL', 'K1', 'KPAE!'].map(taf.airport), ['KPAE', 'KSEA', 'EGLL', '', '']);
   // On the track VFR is a gap; settings clean the airport.
   var lines = require('../src/pkjs/tracks').track('taf', { now: 0, taf: taf.periods(report) });
@@ -162,12 +173,17 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   var config = require('../src/pkjs/config');
   config.save(encodeURIComponent(JSON.stringify({ airport: 'pae', track1: 'taf' })));
   assert.strictEqual(config.load().airport, 'KPAE');
+  // The page shows the phone's note on the airport only while it's still the one set.
+  var page = function () { return decodeURIComponent(config.pageURL({ airport: { value: 'KPAE', text: 'Paine Fld · METAR and TAF' } })); };
+  assert.ok(page().indexOf('Paine Fld · METAR and TAF') > 0);
+  config.save(encodeURIComponent(JSON.stringify({ airport: 'KSEA' })));
+  assert.strictEqual(page().indexOf('Paine Fld'), -1);
   config.save(encodeURIComponent(JSON.stringify({ airport: 'nope!' })));
   assert.strictEqual(config.load().airport, '');
   delete global.localStorage;
 });
 
-test('icons: sun, rain starting, events, and the high and low', function () {
+test('icons: sun, rain starting, events, the high and low, and flight categories', function () {
   var pins = require('../src/pkjs/pins');
   var ctx = { now: 0, rainMin: 0.1, sun: [[3600, 'Sunrise'], [7200, 'Sunset']], events: [[-60, 'Now', 600], [1800, 'Later', 2400]],
     slots: [0, 0, 0.5, 0.5].map(function (mm, i) { return { start: i * 900, mm: mm, snowCm: 0 }; }),
@@ -176,6 +192,10 @@ test('icons: sun, rain starting, events, and the high and low', function () {
   assert.deepStrictEqual(pins.pins(ctx, on), [[1800, 'D'], [1800, 'E'], [3600, 'R'], [3600, 'L2'], [7200, 'S'], [7200, 'H10']]);
   assert.deepStrictEqual(pins.pins(ctx, { temp: true, fahrenheit: true }), [[3600, 'L36'], [7200, 'H50']]);
   assert.deepStrictEqual(pins.pins(ctx, {}), []);
+  // A flight category icon where it changes, not where it stands already.
+  ctx.taf = [{ start: -600, end: 1800, category: 'IFR' }, { start: 1800, end: 5400, category: 'MVFR' },
+    { start: 5400, end: 9000, category: 'VFR' }];
+  assert.deepStrictEqual(pins.pins(ctx, { flight: true }), [[1800, 'CMVFR'], [5400, 'CVFR']]);
 });
 
 test('settings: the track count hides the tracks past it', function () {

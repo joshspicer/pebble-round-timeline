@@ -26,8 +26,9 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   nothing to see: night, dry, mild, calm, clear, good air, VFR. A dark hairline down each track ("Track
   guides") keeps an empty one in sight. More tracks move the dial in: the text and hands scale with it.
 - **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
-  happens: sunrise and sunset, rain or snow starting, events starting, and the high and low of the hours
-  the ring shows. Each can be turned off. Icons are spaced by their widths, and none sits by the pointer
+  happens: sunrise and sunset, rain or snow starting, events starting, the high and low of the hours
+  the ring shows, and the airport's flight category changing ("IFR" in red where it turns IFR, "VFR" in
+  green where it clears). Each can be turned off. Icons are spaced by their widths, and none sits by the pointer
   or in the ring's last hour, where the 12 hours come round to now again and an icon just behind the hand
   would read as now.
 - **Now** is where the hour hand points, marked by a pointer at the ring's inner edge and a black notch
@@ -48,8 +49,11 @@ The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIO
 
 - **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
   each shows, the airport for a METAR + TAF track, and daylight colour. A track that repeats another
-  (Daylight with Sky and rain, say) or a METAR + TAF track without an airport is flagged on the page.
-- **Icons on the ring:** sunrise and sunset, rain or snow starting, events starting, the high and low.
+  (Daylight with Sky and rain, say) or a METAR + TAF track without an airport is flagged on the page. Once
+  the phone has fetched the airport's reports, the page names it under the field and says whether it has a
+  TAF (some airports issue only METARs), or that nothing came for that code.
+- **Icons on the ring:** sunrise and sunset, rain or snow starting, events starting, the high and low,
+  flight category changes (with an airport set).
 - **Readability:** bright at rest, hand colour, bolder hands, track guides.
 - **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
 - **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
@@ -73,8 +77,8 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 |---|---|
 | `EVENTS` | events still to start, `start\ttitle`, soonest first: the middle's next event |
 | `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset`: the weather line |
-| `TRACK0`…`TRACK3` | the tracks, outside in: spans whose text is the colour at rest and lit, two GColor8 bytes in hex (`E4F8`), or `e` for a calendar block, which the watch colours itself |
-| `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low |
+| `TRACK0`…`TRACK3` | the tracks, outside in: spans whose text is the colour at rest and lit, two GColor8 bytes in hex (`E4F8`), maybe then a second pair for a stripe of what's only possible (`C7CBE0F0`; `00` is clear), or `e` for a calendar block, which the watch colours itself |
+| `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low, `CIFR` the flight category changing |
 | `TEMP` | the temperature, `0\t43°`, then `fetched+3h\t` so an old one disappears |
 | `OPTIONS` | the watch's settings (above) |
 | `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
@@ -94,8 +98,9 @@ Sources:
 - **METAR and TAF:** the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (no key),
   `/api/data/metar` and `/api/data/taf` with `ids=<ICAO>&format=json`, only while a track shows them
   (`src/pkjs/taf.js`). The track is the METAR's category for an hour from its observation (routine
-  METARs are hourly), then the TAF's main line (the base forecast, FM and BECMG; TEMPO and PROB are only
-  possible) until it ends. A BECMG change comes some time in its window, so the worse of before and after
+  METARs are hourly), then the TAF's main line (the base forecast, FM and BECMG) until it ends. TEMPO and
+  PROB groups are only possible: where one is worse than the main line, its colour runs as a thin stripe
+  along the track's inner edge (MVFR blue with a red edge: IFR at times). A BECMG change comes some time in its window, so the worse of before and after
   stands until the window ends. A METAR over an hour old has dropped off, so the TAF shows.
 
 All of them are asked for at once. When one doesn't answer (no signal, a server down), the last answer

@@ -1,5 +1,7 @@
 // The ring's tracks: each kind of data as coloured spans for the watch to draw (src/c/ring.c). A span's
-// text is its colour at rest then lit, as two GColor8 bytes in hex ("E4F8"); "e" is a calendar block,
+// text is its colour at rest then lit, as two GColor8 bytes in hex ("E4F8"), and may have a second such
+// pair for what's only possible, drawn as a stripe along the track's inner edge ("C7CBE0F0"; "00" is
+// clear, for none under it); "e" is a calendar block,
 // which the watch colours itself (what's next, what's close); no text is a gap. The tracks are worked out
 // here, so a new kind needs nothing on the watch. Pure functions (no Pebble APIs): tests/schedule.test.js
 // runs them in node.
@@ -50,6 +52,7 @@ var AIR_BANDS = [{ upTo: 51, code: '' }, { upTo: 101, code: YELLOW },
 
 // Flight categories (taf.js: the METAR's hour, then the TAF) in aviationweather.gov's colours: MVFR blue, IFR red, LIFR magenta; VFR is a gap.
 var FLIGHT = { MVFR: code(rgb(0, 1, 3), rgb(0, 2, 3)), IFR: RED, LIFR: VIOLET, VFR: '' };
+var CLEAR = '0000'; // GColorClear at rest and lit: nothing drawn under a stripe
 
 // Layers of intervals [{start, end, text}], the first on top, as one track's spans from..to: each piece
 // takes the top layer under it; neighbours of one colour join.
@@ -128,7 +131,10 @@ var KINDS = {
   uv: function (ctx) { return [steps(ctx.hourly, 'uv', 3600, UV_BANDS)]; },
   air: function (ctx) { return [steps(ctx.air, 'aqi', 3600, AIR_BANDS)]; },
   taf: function (ctx) {
-    return [(ctx.taf || []).map(function (p) { return { start: p.start, end: p.end, text: FLIGHT[p.category] || '' }; })];
+    return [(ctx.taf || []).map(function (p) {
+      var main = FLIGHT[p.category] || '';
+      return { start: p.start, end: p.end, text: p.possible ? (main || CLEAR) + FLIGHT[p.possible] : main };
+    })];
   }
 };
 

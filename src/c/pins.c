@@ -2,6 +2,7 @@
 #include "data.h"
 #include "ring.h"
 #include <stdio.h>
+#include <string.h>
 
 // The icons the phone sends (PINS, pkjs/pins.js has the codes), each drawn just inside the ring where the
 // hour hand will point when it happens, on a black disc that clears the hour marks under it:
@@ -9,6 +10,7 @@
 //   rain, snow           a blue drop, a white flake
 //   an event             a white ring
 //   high, low            the temperature, yellow or ice blue
+//   a flight category    its name, in aviationweather.gov's colours (VFR green, MVFR blue, IFR red, LIFR magenta)
 // They keep upright, so they read at a glance. One that would touch the last (by their widths) or now's
 // pointer and the hour hand is left out, and so is any in the ring's last hour: there the 12 hours come
 // round to now again, so an icon just behind the hand would read as now.
@@ -58,12 +60,12 @@ static void ring_icon(GContext *ctx, GPoint p) {
   graphics_draw_circle(ctx, p, 3);
 }
 
-static bool is_pill(const char *t) { return t[0] == 'H' || t[0] == 'L'; }
+static bool is_pill(const char *t) { return t[0] == 'H' || t[0] == 'L' || t[0] == 'C'; }
 
-// "39°" for a high or low's text ("H39").
+// A pill's text: "39°" for a high or low ("H39"), the category for a flight category ("CIFR").
 static GSize pill_size(const char *t, char *text, size_t size) {
-  snprintf(text, size, "%s\xc2\xb0", t + 1);
-  GSize s = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 40, 20), GTextOverflowModeFill,
+  snprintf(text, size, t[0] == 'C' ? "%s" : "%s\xc2\xb0", t + 1);
+  GSize s = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 60, 20), GTextOverflowModeFill,
                                                   GTextAlignmentCenter);
   return GSize(s.w + 4, 14);
 }
@@ -74,8 +76,8 @@ static int reach(const char *t) {
   return is_pill(t) ? pill_size(t, text, sizeof(text)).w / 2 : BACK_R;
 }
 
-// "39°" on a black pill.
-static void degrees(GContext *ctx, GPoint p, const char *t, GColor color) {
+// The text on a black pill.
+static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
   char text[8];
   GSize size = pill_size(t, text, sizeof(text));
   GRect box = GRect(p.x - size.w / 2, p.y - 7, size.w, 14);
@@ -84,6 +86,14 @@ static void degrees(GContext *ctx, GPoint p, const char *t, GColor color) {
   graphics_context_set_text_color(ctx, color);
   graphics_draw_text(ctx, text, s_font, GRect(box.origin.x, p.y - 10, box.size.w, 16), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
+}
+
+// A flight category's colour, as on its track (pkjs/tracks.js FLIGHT), VFR green.
+static GColor category_color(const char *name) {
+  if (strcmp(name, "LIFR") == 0) return GColorMagenta;
+  if (strcmp(name, "IFR") == 0) return GColorRed;
+  if (strcmp(name, "MVFR") == 0) return GColorVividCerulean;
+  return GColorGreen;
 }
 
 // Px along the ring (radius r) between angles a and b, the short way round.
@@ -121,8 +131,9 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
       case 'D': drop(ctx, p); break;
       case 'F': flake(ctx, p); break;
       case 'E': ring_icon(ctx, p); break;
-      case 'H': degrees(ctx, p, t, GColorChromeYellow); break;
-      case 'L': degrees(ctx, p, t, GColorCeleste); break;
+      case 'H': pill(ctx, p, t, GColorChromeYellow); break;
+      case 'L': pill(ctx, p, t, GColorCeleste); break;
+      case 'C': pill(ctx, p, t, category_color(t + 1)); break;
       default: break;
     }
   }

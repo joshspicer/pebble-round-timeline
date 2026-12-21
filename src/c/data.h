@@ -26,7 +26,7 @@ bool data_event(time_t now, int skip, Event *out);
 
 // A schedule's lines as spans, each lasting until the next line, clipped to from..to; lines with no text
 // (gaps) are left out. Returns how many went into `out`.
-typedef struct { time_t from, to; char text[8]; } Span;
+typedef struct { time_t from, to; char text[12]; } Span;
 int data_spans(Slot slot, time_t from, time_t to, Span *out, int max);
 // A schedule's lines as points (`from` is the line's time, `to` unused) after `from`, up to `to`.
 int data_points(Slot slot, time_t from, time_t to, Span *out, int max);

@@ -16,6 +16,7 @@ var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
 var RAIN_MM = { any: 0.1, steady: 0.5 }; // config.js "rain": mm in 15 minutes that count
 var POSITION = 'position'; // localStorage: the last position the phone gave, for when it won't
+var NOTES = 'notes';      // localStorage: notes for the settings page (config.pageURL)
 var KEPT_FOR = 24 * 3600;  // a kept answer stands in this long (tracks.js SPAN: what's past is cut off)
 
 var last = null; // the last day gathered, so a calendar change can be sent with the weather it had
@@ -120,6 +121,7 @@ function build(ctx, s) {
     TEMP: ctx.current === undefined ? '' :
       schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
     PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
+      flight: s.pin_flight,
       fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
   };
   config.trackKinds(s).forEach(function (k, i) { msg['TRACK' + i] = k ? schedule.encode(tracks.track(k, ctx)) : ''; });
@@ -159,6 +161,25 @@ function sample() {
   return config.load().sample || !!(w && /^qemu/.test(w.model || ''));
 }
 
+// What the airport's reports showed, for the settings page: its name and whether it has a TAF.
+function found(metar, tafs) {
+  if (!metar.length) return { text: 'No reports from here', warn: true };
+  var name = metar[0].name || metar[0].icaoId;
+  return tafs && tafs.length ? { text: name + ' · METAR and TAF' } : { text: name + ' · METAR only, no TAF', warn: true };
+}
+
+function notes() {
+  try { return JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (e) { return {}; }
+}
+
+// Keeps a note for the settings page on setting `id` at `value`.
+function note(id, value, n) {
+  var all = notes();
+  n.value = value;
+  all[id] = n;
+  localStorage.setItem(NOTES, JSON.stringify(all));
+}
+
 // Every answer it needs at once, then the day from them all; one it doesn't need stays null.
 function refresh() {
   var s = config.load(), kinds = config.trackKinds(s);
@@ -166,12 +187,13 @@ function refresh() {
   var got = {}, waiting = 1;
   var settle = function () {
     if (--waiting) return;
+    if (got.metar) note('airport', s.airport, found(got.metar, got.taf));
     last = context(Date.now() / 1000, got.weather, got.air, { metar: got.metar, taf: got.taf });
     last.events = sources.list();
     send(build(last, s));
   };
   var ask = function (name, url) { waiting++; answer(name, url, function (b) { got[name] = b; settle(); }); };
-  if (kinds.indexOf('taf') >= 0 && s.airport) {
+  if (s.airport && (kinds.indexOf('taf') >= 0 || s.pin_flight)) {
     ask('metar', reportURL('metar', s.airport));
     ask('taf', reportURL('taf', s.airport));
   }
@@ -209,5 +231,5 @@ Pebble.addEventListener('ready', function () {
   refresh();
 });
 Pebble.addEventListener('appmessage', function (e) { if (e.payload && e.payload.REFRESH) refresh(); });
-Pebble.addEventListener('showConfiguration', function () { Pebble.openURL(config.pageURL()); });
+Pebble.addEventListener('showConfiguration', function () { Pebble.openURL(config.pageURL(notes())); });
 Pebble.addEventListener('webviewclosed', function (e) { if (config.save(e && e.response)) refresh(); });

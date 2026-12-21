@@ -28,7 +28,7 @@ function context(now) {
       uv: local >= 11 && local <= 13 ? 3 : 1 });
     air.push({ start: t2, aqi: 30 + (local >= 16 && local <= 19 ? 40 : 0) });
   }
-  // MVFR under a 2,500 ft ceiling, IFR at 800 ft from 1h 30m, becoming MVFR between 3h 30m and 4h, VFR from 5h.
+  // MVFR under a 2,500 ft ceiling, IFR at 800 ft from 1h 30m, becoming MVFR between 3h 30m and 4h (IFR at times till 5h), VFR from 5h.
   var from = Math.floor(now / 3600) * 3600 - 3600, ovc = function (ft) { return [{ cover: 'OVC', base: ft }]; };
   var report = { validTimeTo: from + 24 * 3600, fcsts: [
     { timeFrom: from, timeTo: now + 5400, visib: '6+', clouds: ovc(2500) },

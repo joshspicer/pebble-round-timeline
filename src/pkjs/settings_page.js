@@ -3,7 +3,8 @@
 // list to tick, any other choice a menu, which warns when it repeats another of its group or needs a setting
 // that's empty (config.js `group`, `covers`, `requires`). Save returns every value through pebblejs://close#<json> (config.js save). The page sets
 // every colour itself, following the phone's light or dark mode, because the Pebble app shows it on its own
-// background (sometimes dark).
+// background (sometimes dark). A text setting can carry a note from the phone about the value it last used
+// (`note`: { value, text, warn }), shown under it until the value changes.
 
 var STYLE = [
   ':root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fg:#111;--muted:#6e6e73;--line:#d1d1d6;',
@@ -21,7 +22,7 @@ var STYLE = [
   '.row .text{flex:1;min-width:0}.row .sub{color:var(--muted);font-size:13px;margin-top:2px}',
   '.check{width:18px;color:var(--accent);font-weight:700}.label{padding:12px 14px 4px;font-weight:600}',
   'select{font:inherit;color:var(--accent);background:none;border:0;max-width:55%;text-align:right}',
-  '.warn{color:#ff9f0a;font-size:13px;margin-top:2px}',
+  '.warn{color:#ff9f0a;font-size:13px;margin-top:2px}.note{color:#30d158;font-size:13px;margin-top:2px}',
   'input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}',
   'input[type=text]{font:inherit;color:var(--accent);background:none;border:0;width:6em;text-align:right;',
   'text-transform:uppercase}',
@@ -94,7 +95,12 @@ function pageScript(SECTIONS, S) {
     box.autocapitalize = 'characters';
     box.autocomplete = 'off';
     box.spellcheck = false;
-    box.oninput = function () { v[s.id] = box.value; };
+    var note = s.note && el('div', s.note.warn ? 'warn' : 'note', s.note.text);
+    if (note) row.firstChild.appendChild(note);
+    box.oninput = function () {
+      v[s.id] = box.value;
+      if (note) note.style.display = box.value.trim().toUpperCase() === s.note.value ? '' : 'none';
+    };
     row.appendChild(box);
     group.appendChild(row);
   }

@@ -5,7 +5,8 @@
 
 // The ring is 1 to 4 tracks at the edge of the 260 × 260 screen, all on the 12-hour dial, from now (where
 // the hour hand points) round to the same place 12 hours on. What a track shows is the phone's
-// (pkjs/tracks.js): its spans carry their colours, at rest and lit, as two GColor8 bytes in hex. A
+// (pkjs/tracks.js): its spans carry their colours, at rest and lit, as two GColor8 bytes in hex, and maybe a
+// second pair for what's only possible (a TAF's TEMPO), drawn as a stripe along the track's inner edge. A
 // calendar track's blocks ("e") are coloured here instead, since what's next changes with the time: what's
 // under way and the next to start are lit, later ones dim, and the next turns the theme's accent close to.
 // A black notch at now marks where the 12 hours start and end. A track with nothing to show is a gap, and
@@ -27,6 +28,7 @@
 #define FADE_STEP (2 * 3600) // look-ahead: each this long thinner ...
 #define FADE_STEPS 3         // ... and gone after this many
 #define TAPER 2              // px thinner a step
+#define STRIPE 2             // a possible colour's stripe, px wide
 
 typedef struct { GColor next, later; } CalendarColors;
 static const CalendarColors kRest = { { .argb = GColorLightGrayARGB8 }, { .argb = GColorDarkGrayARGB8 } };
@@ -69,15 +71,18 @@ static void span_arc(GContext *ctx, GRect b, time_t t0, time_t t1, int inset, in
   }
 }
 
-// Clipped to the ring's hours from now: 12, or for the look-ahead 6, each 2 thinner.
-static void arc(GContext *ctx, GRect b, time_t now, time_t t0, time_t t1, int inset, int width, GColor c) {
+// Clipped to the ring's hours from now: 12, or for the look-ahead 6, each 2 thinner. A `stripe` (px; 0 for
+// the whole width) keeps to the inner edge, wherever the taper puts it.
+static void arc(GContext *ctx, GRect b, time_t now, time_t t0, time_t t1, int inset, int width, int stripe,
+                GColor c) {
   int steps = s_ahead ? FADE_STEPS : 1;
   time_t band = s_ahead ? FADE_STEP : AHEAD;
   for (int k = 0; k < steps; k++) {
     time_t from = now + k * band, to = from + band;
     time_t a = t0 > from ? t0 : from, z = t1 < to ? t1 : to;
     int w = width - k * TAPER;
-    if (z > a && w > 0) span_arc(ctx, b, a, z, inset, w, c);
+    int sw = stripe && stripe < w ? stripe : w;
+    if (z > a && w > 0) span_arc(ctx, b, a, z, inset + w - sw, sw, c);
   }
 }
 
@@ -98,12 +103,13 @@ static void cut(GContext *ctx, GRect b, time_t t, int deg, int from, int width) 
 
 static int hex_digit(char c) { return c >= 'A' ? (c - 'A' + 10) & 15 : (c - '0') & 15; }
 
-// A span's colour: its rest or lit byte ("E4F8"); false if it isn't a colour.
-static bool span_color(const char *text, bool lit, GColor *out) {
-  if (strlen(text) < 4) return false;
-  const char *h = text + (lit ? 2 : 0);
+// A span's colour (`pair` 0) or its possible colour (1): that pair's rest or lit byte ("E4F8E0F0"); false
+// if there's none, or it's clear.
+static bool span_color(const char *text, int pair, bool lit, GColor *out) {
+  if (strlen(text) < (size_t)(4 * pair + 4)) return false;
+  const char *h = text + 4 * pair + (lit ? 2 : 0);
   *out = (GColor){ .argb = (uint8_t)(hex_digit(h[0]) << 4 | hex_digit(h[1])) };
-  return true;
+  return out->a != 0;
 }
 
 static void track(GContext *ctx, GRect b, time_t now, int i, bool lit, GColor accent) {
@@ -119,11 +125,12 @@ static void track(GContext *ctx, GRect b, time_t now, int i, bool lit, GColor ac
       bool ahead = s[k].from > now, on = !ahead || !next_lit;
       if (ahead && on) next_lit = true;
       col = !on ? c->later : ahead && s[k].from - now <= SOON ? accent : c->next;
-      arc(ctx, b, now, s[k].from, s[k].to, inset, w, col);
+      arc(ctx, b, now, s[k].from, s[k].to, inset, w, 0, col);
       if (ahead) cut(ctx, b, s[k].from, CUT_DEG, inset, w);
-    } else if (span_color(s[k].text, lit, &col)) {
-      arc(ctx, b, now, s[k].from, s[k].to, inset, w, col);
+      continue;
     }
+    if (span_color(s[k].text, 0, lit, &col)) arc(ctx, b, now, s[k].from, s[k].to, inset, w, 0, col);
+    if (span_color(s[k].text, 1, lit, &col)) arc(ctx, b, now, s[k].from, s[k].to, inset, w, STRIPE, col);
   }
 }
 

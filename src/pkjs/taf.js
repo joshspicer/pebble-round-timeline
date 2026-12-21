@@ -36,34 +36,64 @@ function miles(visib) {
   return isNaN(v) ? null : v;
 }
 
+var MAIN = ['FM', 'BECMG', null, undefined, '']; // the main line's groups; TEMPO and PROB are only possible
+
 // The worse of two categories.
 function worse(a, b) { return CATEGORIES.indexOf(a) > CATEGORIES.indexOf(b) ? a : b; }
 
-// Adds a period, joining it to the last when they meet with one category.
-function add(out, start, end, cat) {
+// Adds a period, joining it to the last when they meet alike.
+function add(out, start, end, cat, possible) {
   var last = out[out.length - 1];
   if (end <= start) return;
-  if (last && last.end === start && last.category === cat) last.end = end;
-  else out.push({ start: start, end: end, category: cat });
+  if (last && last.end === start && last.category === cat && last.possible === possible) { last.end = end; return; }
+  var p = { start: start, end: end, category: cat };
+  if (possible) p.possible = possible;
+  out.push(p);
 }
 
-// The TAF's main line (the base forecast, FM and BECMG; not TEMPO or PROB, which are only possible) as
-// [{start, end, category}] until the TAF ends. A BECMG group lists only what changes, so what it leaves out
-// carries on from before it; and the change comes "at an unspecified time during this period" (WMO-No. 306,
-// FM 51 TAF), so until its timeTo the worse of before and after stands.
-function periods(taf) {
-  if (!taf || !taf.fcsts) return [];
-  var main = taf.fcsts.filter(function (p) { return ['FM', 'BECMG', null, undefined, ''].indexOf(p.fcstChange) >= 0; })
-    .sort(function (a, b) { return a.timeFrom - b.timeFrom; });
-  var clouds = [], vis = null, out = [];
+// The TAF as { main, possible }, each [{start, end, category}]. The main line is the base forecast, FM and
+// BECMG until the TAF ends; possible is TEMPO and PROB. A BECMG, TEMPO or PROB group lists only what
+// changes, so what it leaves out carries on from the main line; and a BECMG change comes "at an unspecified
+// time during this period" (WMO-No. 306, FM 51 TAF), so until its timeTo the worse of before and after stands.
+function groups(taf) {
+  if (!taf || !taf.fcsts) return { main: [], possible: [] };
+  var all = taf.fcsts.slice().sort(function (a, b) { return a.timeFrom - b.timeFrom; });
+  var main = all.filter(function (p) { return MAIN.indexOf(p.fcstChange) >= 0; });
+  var clouds = [], vis = null, out = [], states = [];
   main.forEach(function (p, i) {
     var becmg = p.fcstChange === 'BECMG', before = out.length ? out[out.length - 1].category : null;
     if (!becmg || (p.clouds && p.clouds.length)) clouds = p.clouds || [];
     if (!becmg || miles(p.visib) !== null) vis = miles(p.visib);
+    states.push({ start: p.timeFrom, clouds: clouds, vis: vis });
     var cat = category(ceiling(clouds), vis), end = i + 1 < main.length ? main[i + 1].timeFrom : taf.validTimeTo || p.timeTo;
     var settled = becmg && before ? Math.min(Math.max(p.timeTo || p.timeFrom, p.timeFrom), end) : p.timeFrom;
     add(out, p.timeFrom, settled, before && worse(before, cat));
     add(out, settled, end, cat);
+  });
+  var possible = all.filter(function (p) { return MAIN.indexOf(p.fcstChange) < 0; }).map(function (p) {
+    var st = states.filter(function (x) { return x.start <= p.timeFrom; }).pop() || { clouds: [], vis: null };
+    var cl = p.clouds && p.clouds.length ? p.clouds : st.clouds, v = miles(p.visib);
+    return { start: p.timeFrom, end: p.timeTo, category: category(ceiling(cl), v === null ? st.vis : v) };
+  });
+  return { main: out, possible: possible };
+}
+
+function periods(taf) { return groups(taf).main; }
+
+// Main periods split where TEMPO or PROB groups start and end, each with `possible`: the worst they give,
+// where it's worse than the main line's.
+function maybe(main, possible) {
+  var cuts = [];
+  main.concat(possible).forEach(function (p) { cuts.push(p.start, p.end); });
+  cuts.sort(function (a, b) { return a - b; });
+  var out = [];
+  main.forEach(function (p) {
+    var at = [p.start].concat(cuts.filter(function (t) { return t > p.start && t < p.end; }), [p.end]);
+    for (var i = 0; i + 1 < at.length; i++) {
+      var mid = (at[i] + at[i + 1]) / 2, worst = null;
+      possible.forEach(function (q) { if (q.start <= mid && mid < q.end) worst = worst ? worse(worst, q.category) : q.category; });
+      add(out, at[i], at[i + 1], p.category, worst && worse(worst, p.category) !== p.category ? worst : undefined);
+    }
   });
   return out;
 }
@@ -75,14 +105,12 @@ function observed(m) {
   return { start: m.obsTime, end: m.obsTime + METAR_FOR, category: cat };
 }
 
-// The track's periods: the METAR's hour, then the TAF's from where it ends (all the TAF without one).
+// The track's periods: the METAR's hour, then the TAF's from where it ends (all the TAF without one), with
+// what TEMPO and PROB groups make possible.
 function timeline(metar, taf) {
-  var now = observed(metar), out = now ? [now] : [];
-  periods(taf).forEach(function (p) {
-    var start = now ? Math.max(p.start, now.end) : p.start;
-    add(out, start, p.end, p.category);
-  });
-  return out;
+  var now = observed(metar), g = groups(taf), out = now ? [now] : [];
+  g.main.forEach(function (p) { add(out, now ? Math.max(p.start, now.end) : p.start, p.end, p.category); });
+  return maybe(out, g.possible);
 }
 
 // ICAO identifiers are four letters or digits; a three-letter US one gets its K. Anything else: none.
