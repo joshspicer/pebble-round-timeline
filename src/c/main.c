@@ -60,8 +60,8 @@ static void alert(time_t now) {
 static void tick(struct tm *t, TimeUnits changed);
 static void tick_unit(void) {
   Seconds sec = opt(OPT_SECONDS);
-  TimeUnits unit = sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && s_more_until > time(NULL)) ? SECOND_UNIT
-                                                                                              : MINUTE_UNIT;
+  bool seconds = sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && s_more_until > time(NULL));
+  TimeUnits unit = seconds && opt(OPT_TIME) == TIME_ANALOG ? SECOND_UNIT : MINUTE_UNIT;
   if (unit == s_unit) return;
   s_unit = unit;
   tick_timer_service_subscribe(unit, tick);

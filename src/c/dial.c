@@ -1,6 +1,8 @@
 #include "dial.h"
+#include "digits.h"
 #include "ring.h"
 #include "options.h"
+#include "text.h"
 
 // The dial inside the ring: a mark at each hour (longer at 12, 3, 6 and 9) and the hands, drawn last so
 // they sit over everything, as the settings say (options.h: marks, hand colour, bolder hands). Angles are
@@ -40,6 +42,8 @@ static void hand(GContext *ctx, GPoint c, int32_t angle, int from, int to, int w
 static const GColor8 kHands[] = { { .argb = GColorWhiteARGB8 }, { .argb = GColorChromeYellowARGB8 },
                                   { .argb = GColorCelesteARGB8 } };
 
+static GColor hand_color(void) { return kHands[opt(OPT_HANDS) % ARRAY_LENGTH(kHands)]; }
+
 void dial_marks(GContext *ctx, GRect bounds, bool more) {
   GPoint c = grect_center_point(&bounds);
   int outer = ring_inner() - MARK_GAP;
@@ -57,7 +61,7 @@ void dial_hands(GContext *ctx, GRect bounds, const struct tm *t, bool seconds) {
   GPoint c = grect_center_point(&bounds);
   int32_t minute = TRIG_MAX_ANGLE * (t->tm_min * 60 + t->tm_sec) / 3600;
   int32_t hour = TRIG_MAX_ANGLE * ((t->tm_hour % 12) * 60 + t->tm_min) / 720;
-  GColor color = kHands[opt(OPT_HANDS) % ARRAY_LENGTH(kHands)];
+  GColor color = hand_color();
   int inner = ring_inner();
   int extra = opt(OPT_BOLD) ? BOLD_EXTRA : 0;
   hand(ctx, c, hour, 0, HOUR_LEN * inner / DESIGN_INNER, HOUR_W + extra, color);
@@ -69,4 +73,12 @@ void dial_hands(GContext *ctx, GRect bounds, const struct tm *t, bool seconds) {
   graphics_fill_circle(ctx, c, HUB_R + KEYLINE);
   graphics_context_set_fill_color(ctx, seconds ? GColorRed : color);
   graphics_fill_circle(ctx, c, HUB_R);
+}
+
+void dial_digits(GContext *ctx, GRect box, time_t now) {
+  char clock[8];
+  text_clock(now, clock, sizeof(clock));
+  const DigitFont *f = digits_fit(box.size);
+  GPoint c = grect_center_point(&box);
+  digits_draw(ctx, clock, f, GPoint(c.x - digits_w(clock, f) / 2, c.y - f->height / 2), hand_color());
 }

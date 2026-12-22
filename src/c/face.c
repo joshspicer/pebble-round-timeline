@@ -14,12 +14,15 @@
 // everything up to full brightness, puts the temperature and the next sunrise or sunset in the date's place
 // (or the date, if that's what's there at rest), and names the event after the next one, or for a trip its
 // airports' forecasts (trip.c).
+// The hands or, between the two lines, the time in digits: the ring's pointer marks now either way.
 // The lines sit where they do for two tracks and move in with the ring as tracks are added, each as wide
 // as fits inside the hour marks at its height.
 _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is for Pebble Round 2 (gabbro)");
 #define DESIGN_INNER 115 // ring_inner() with two tracks: the offsets below are for it, and scale with it
 #define DATE_DY (-54)    // each line's centre, px below the dial's centre, and its height
 #define DATE_H 24
+#define TIME_DY (-8)
+#define TIME_H 42
 #define WHEN_DY 36
 #define WHEN_H 20
 #define TITLE_DY 60
@@ -125,6 +128,10 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   graphics_context_set_text_color(ctx, text);
   text_in(ctx, top, text_small(), top_box);
   event(ctx, st, text);
+  if (opt(OPT_TIME) == TIME_DIGITAL) {
+    dial_digits(ctx, line_box(TIME_DY, TIME_H), st->now);
+    return;
+  }
   struct tm local = *localtime(&st->now);
   Seconds sec = opt(OPT_SECONDS);
   dial_hands(ctx, bounds, &local, sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && st->more));

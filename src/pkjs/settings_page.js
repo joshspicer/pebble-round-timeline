@@ -54,7 +54,7 @@ function pageScript(SECTIONS, S) {
         var row = el('button', 'row');
         row.appendChild(el('div', 'check', v[s.id] === o.id ? '\u2713' : ''));
         label(row, o.name, o.sub);
-        row.onclick = function () { v[s.id] = o.id; draw(); };
+        row.onclick = function () { v[s.id] = o.id; draw(); shown(); };
         rows.appendChild(row);
       });
     }
@@ -104,9 +104,10 @@ function pageScript(SECTIONS, S) {
     row.appendChild(box);
     group.appendChild(row);
   }
-  // Settings shown only while another choice is far enough along (config.js `needs`).
+  // Settings shown only while another choice is far enough along (config.js `needs`), or hidden by one (`unless`).
   var needy = [];
   function on(s) {
+    if (s.unless && v[s.unless[0]] === s.unless[1]) return false;
     if (!s.needs) return true;
     return all[s.needs[0]].options.map(function (o) { return o.id; }).indexOf(v[s.needs[0]]) >= s.needs[1];
   }
@@ -146,7 +147,7 @@ function pageScript(SECTIONS, S) {
       else if (s.kind === 'text') field(group, s);
       else if (s.options.some(function (o) { return o.sub; })) list(group, s);
       else menu(group, s);
-      if (s.needs) needy.push({ s: s, els: [].slice.call(group.children, before) });
+      if (s.needs || s.unless) needy.push({ s: s, els: [].slice.call(group.children, before) });
     });
     root.appendChild(group);
   });

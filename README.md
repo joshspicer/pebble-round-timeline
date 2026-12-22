@@ -4,8 +4,8 @@ A watchface for the Pebble Round 2 (`gabbro`, 260 × 260, 64 colours) that puts 
 the edge of the dial. The hour hand points at now; the ring runs from there round to the same place
 12 hours on.
 
-![Today](screenshots/gabbro_1_today.png) ![More Info](screenshots/gabbro_2_more_info.png)
-![Look-ahead](screenshots/gabbro_3_look_ahead.png) ![Bright at rest, bolder hands](screenshots/gabbro_4_bright.png)
+![Today](screenshots/gabbro_1_today.png) ![Digital](screenshots/gabbro_2_digital.png)
+![More Info](screenshots/gabbro_3_more_info.png) ![Look-ahead](screenshots/gabbro_4_look_ahead.png)
 ![Four tracks](screenshots/gabbro_5_four_tracks.png)
 
 ## Design
@@ -48,6 +48,8 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   (today), or "SUN 09:30" (later), within 12 hours.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
+- **Or big digits** (`src/c/digits.c`) between the date and the next event, in the hands' colour and the largest
+  number font that fits any time inside the ring. The pointer still marks now, and the face redraws once a minute.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
   to full brightness, the top line shows the temperature and the next sunrise or sunset, the face names the
   event after next (or for a trip, its airports' forecasts), and the phone is asked for fresh data. It lasts a minute, or until the gesture again.
@@ -67,7 +69,7 @@ The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIO
 - **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
   flight category changes and a crosswind over your limit (with an airport set).
 - **Readability:** bright at rest, hand colour, bolder hands, track guides.
-- **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
+- **Dial:** the time as hands or digits, hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
 - **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
   either alone, or hidden), and whether airports in its title show their forecast.
 - **More Info:** two flicks, three or off, and how long it lasts.

@@ -6,7 +6,8 @@
 // OPTIONS, one field each in the order listed (src/c/options.h has the same fields and choices in the same
 // order; tests/schedule.test.js checks they match). A choice's first option is its default unless `def`
 // says otherwise. `phone: true` settings stay on the phone. `needs: [id, n]` shows a setting only while
-// choice `id` is at its nth option or later (a track past the count is hidden). A text setting is cleaned
+// choice `id` is at its nth option or later (a track past the count is hidden), and
+// `unless: [id, option]` hides it while choice `id` is at that option. A text setting is cleaned
 // by its `clean` (empty if it isn't valid). Settings in one `group` (the tracks) are warned on the page when
 // they repeat each other: the same option, or one whose `covers` has the other's. An option that
 // `requires` [setting, words] is warned while that setting is empty.
@@ -77,14 +78,17 @@ var SECTIONS = [
   { title: 'Readability', settings: [
     toggle('bright', 'Bright at rest', 'Full colour and white text all the time: easier to read with the ' +
       'backlight off, but the hands no longer stand out as much'),
-    choice('hands', 'Hand colour', [['white', 'White'], ['amber', 'Amber'], ['ice', 'Ice blue']]),
-    toggle('bold', 'Bolder hands', 'Wider hour and minute hands'),
+    choice('hands', 'Hand colour', [['white', 'White'], ['amber', 'Amber'], ['ice', 'Ice blue']],
+      { sub: 'And the digits\u2019, with a digital time' }),
+    toggle('bold', 'Bolder hands', 'Wider hour and minute hands', false, { unless: ['time', 'digital'] }),
     toggle('guides', 'Track guides', 'A hairline along each track, so one with nothing to show still shows ' +
       'where it is', true)] },
   { title: 'Dial', settings: [
+    choice('time', 'The time', [['analog', 'Hands'], ['digital', 'Digital', 'Big digits in the middle, easier at a ' +
+      'glance; the ring\u2019s pointer still marks now. Redraws once a minute.']]),
     choice('marks', 'Hour marks', [['all', 'Every hour'], ['quarters', '12, 3, 6 and 9'], ['none', 'None']]),
     choice('seconds', 'Second hand', [['always', 'Always'], ['more', 'In More Info'], ['off', 'Off']],
-      { sub: 'Without it the face redraws once a minute, which saves battery' })] },
+      { unless: ['time', 'digital'], sub: 'Without it the face redraws once a minute, which saves battery' })] },
   { title: 'Text', settings: [
     choice('top', 'Above the hub', [['day', 'SAT 19'], ['date', '19 DEC'], ['month', 'DEC 19'],
       ['weather', 'Weather'], ['none', 'Nothing']],

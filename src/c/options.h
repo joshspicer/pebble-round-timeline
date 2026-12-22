@@ -5,7 +5,7 @@
 // order of pkjs/config.js SECTIONS (tests/schedule.test.js checks the fields, their widths and each choice's
 // values against it). A choice's value is its index in the page's list.
 typedef enum {
-  OPT_RING, OPT_TRACKS, OPT_THEME, OPT_BRIGHT, OPT_HANDS, OPT_BOLD, OPT_GUIDES, OPT_MARKS, OPT_SECONDS,
+  OPT_RING, OPT_TRACKS, OPT_THEME, OPT_BRIGHT, OPT_HANDS, OPT_BOLD, OPT_GUIDES, OPT_TIME, OPT_MARKS, OPT_SECONDS,
   OPT_TOP, OPT_EVENT, OPT_GESTURE, OPT_MORE_FOR, OPT_ALERT, OPT_CHIME, OPT_DISCONNECT, OPT_UPDATE, OPT_COUNT
 } OptField;
 
@@ -13,6 +13,7 @@ typedef enum { RING_FULL, RING_AHEAD } Ring;
 typedef enum { TRACKS_ONE, TRACKS_TWO, TRACKS_THREE, TRACKS_FOUR } Tracks; // how many, less one
 typedef enum { THEME_AMBER, THEME_GREEN, THEME_ROSE } Theme;
 typedef enum { HANDS_WHITE, HANDS_AMBER, HANDS_ICE } Hands;
+typedef enum { TIME_ANALOG, TIME_DIGITAL } TimeStyle;
 typedef enum { MARKS_ALL, MARKS_QUARTERS, MARKS_NONE } Marks;
 typedef enum { SECONDS_ALWAYS, SECONDS_MORE, SECONDS_OFF } Seconds;
 typedef enum { TOP_DAY, TOP_DATE, TOP_MONTH, TOP_WEATHER, TOP_NONE } Top;
