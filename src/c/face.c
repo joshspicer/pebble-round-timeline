@@ -14,8 +14,9 @@
 // everything up to full brightness, puts the temperature and the next sunrise or sunset in the date's place
 // (or the date, if that's what's there at rest), and names the event after the next one, or for a trip its
 // airports' forecasts (trip.c).
-// The hands or, between the two lines, the time in digits: the ring's pointer marks now either way.
-// The lines sit where they do for two tracks and move in with the ring as tracks are added, each as wide
+// The hands or, between the two lines, the time in digits: the now marker shows the hour either way. With no
+// event, the date and digits move down together to the middle.
+// The lines sit where they do for two tracks and move with the ring as its tracks come and go, each as wide
 // as fits inside the hour marks at its height.
 _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is for Pebble Round 2 (gabbro)");
 #define DESIGN_INNER 115 // ring_inner() with two tracks: the offsets below are for it, and scale with it
@@ -23,6 +24,7 @@ _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is
 #define DATE_H 24
 #define TIME_DY (-8)
 #define TIME_H 42
+#define PAIR_DOWN 23     // without an event, the date and digits go this much lower, centred as one
 #define WHEN_DY 36
 #define WHEN_H 20
 #define TITLE_DY 60
@@ -46,6 +48,15 @@ static GRect line_box(int dy, int h) {
   int r = inner - TEXT_IN, edge = (y < 0 ? -y : y) + h / 2;
   int half = r > edge ? isqrt(r * r - edge * edge) : 0;
   return GRect(c - half, c + y - h / 2, 2 * half, h);
+}
+
+// How much lower the date and digits go: not while there's an event, or the timeline peek covers the bottom.
+// By the settings, not what More Info has on the top line, so its flicks never move the time.
+static int lower(const FaceState *st) {
+  Event e;
+  if (opt(OPT_TIME) != TIME_DIGITAL || st->obstructed) return 0;
+  if (opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e)) return 0;
+  return opt(OPT_TOP) == TOP_NONE ? -TIME_DY : PAIR_DOWN;
 }
 
 static void upcase(char *s) { for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 32; }
@@ -99,15 +110,15 @@ static void weather_line(time_t now, char *out, size_t size, int room) {
   }
 }
 
-// The line above the hub: the date as the settings say, or the weather. More Info shows the weather, or
-// the day and date when the weather is already there.
+// The line above the hub: the date as the settings say, or the weather. More Info shows the weather (if
+// it's known), or the day and date when the weather is already there.
 static void top_line(const FaceState *st, char *out, size_t size, int room) {
   static const char *const kFormats[] = { [TOP_DAY] = "%a %d", [TOP_DATE] = "%d %b", [TOP_MONTH] = "%b %d" };
   Top top = opt(OPT_TOP);
-  if (st->more) top = top == TOP_WEATHER ? TOP_DAY : TOP_WEATHER;
   out[0] = '\0';
-  if (top == TOP_WEATHER) weather_line(st->now, out, size, room);
-  else if (top < TOP_WEATHER) {
+  if (st->more != (top == TOP_WEATHER)) weather_line(st->now, out, size, room);
+  if (st->more && top == TOP_WEATHER) top = TOP_DAY;
+  if (!out[0] && top < TOP_WEATHER) {
     strftime(out, size, kFormats[top], localtime(&st->now));
     upcase(out);
   }
@@ -120,16 +131,17 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   GColor text = lit ? GColorWhite : GColorLightGray;
 
   ring_draw(ctx, bounds, st->now, lit);
-  dial_marks(ctx, bounds, lit);
+  dial_marks(ctx, bounds, st->now, lit);
   pins_draw(ctx, bounds, st->now);
   char top[40];
-  GRect top_box = line_box(DATE_DY, DATE_H);
+  int down = lower(st);
+  GRect top_box = line_box(DATE_DY + down, DATE_H);
   top_line(st, top, sizeof(top), top_box.size.w);
   graphics_context_set_text_color(ctx, text);
   text_in(ctx, top, text_small(), top_box);
   if (!st->obstructed) event(ctx, st, text); // else it would be half covered
   if (opt(OPT_TIME) == TIME_DIGITAL) {
-    dial_digits(ctx, line_box(TIME_DY, TIME_H), st->now);
+    dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);
     return;
   }
   struct tm local = *localtime(&st->now);

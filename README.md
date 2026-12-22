@@ -25,17 +25,19 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   colours (MVFR blue, IFR red, LIFR magenta): what the METAR saw, for the hour it stands, then the TAF; and the crosswind there,
   yellow from two thirds of your limit and red from it. Like the calendar between events, a track is blank when there's
   nothing to see: night, dry, mild, calm, clear, good air, VFR. A dark hairline down each track ("Track
-  guides") keeps an empty one in sight. More tracks move the dial in: the text and hands scale with it.
+  guides") keeps an empty one in sight; with the guides off, a track with nothing in the ring's hours gives its room
+  to the rest, which move outward. More tracks move the dial in: the text and hands scale with it.
 - **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
   happens: sunrise and sunset, when landings start to count for night currency (a moon an hour after sunset, 14 CFR
   61.57(b)(1); off by default), rain or snow starting, events starting, the high and low of the hours
   the ring shows, and the airport's flight category changing ("IFR" in red where it turns IFR, "VFR" in
   green where it clears). A crosswind at your limit or over has how strong it gets ("18X") in the middle of its
-  stretch. Each can be turned off. Icons are spaced by their widths, and none sits by the pointer
+  stretch. Each can be turned off. Icons are spaced by their widths, and none sits by the now marker
   or in the ring's last hour, where the 12 hours come round to now again and an icon just behind the hand
   would read as now.
-- **Now** is where the hour hand points, marked by a pointer at the ring's inner edge and a black notch
-  through every track, where the 12 hours start and end.
+- **Now** is where the hour hand points, marked by a bar in the accent colour with black either side, from the screen's
+  edge through every track to a little inside the ring, where the 12 hours start and end. It takes the place of an
+  hour mark it would touch, so it reads by its shape when the backlight washes the colours out.
 - **Trips** (`src/pkjs/trips.js`, `src/c/trip.c`): an event whose title names airports ("Fly KPAE-KBOI",
   "SEA to BOI") has each code in the colour of its forecast flight category for then: where it leaves from,
   around the start; where it ends up, around the end. It's the worst from an hour before to an hour after
@@ -49,7 +51,8 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
 - **Or big digits** (`src/c/digits.c`) between the date and the next event, in the hands' colour and the largest
-  number font that fits any time inside the ring. The pointer still marks now, and the face redraws once a minute.
+  number font that fits any time inside the ring. The marker still shows now, and the face redraws once a minute.
+  With no event, the date and digits sit together in the middle.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
   to full brightness, the top line shows the temperature and the next sunrise or sunset, the face names the
   event after next (or for a trip, its airports' forecasts), and the phone is asked for fresh data. It lasts a minute, or until the gesture again.

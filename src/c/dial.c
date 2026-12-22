@@ -4,13 +4,18 @@
 #include "options.h"
 #include "text.h"
 
-// The dial inside the ring: a mark at each hour (longer at 12, 3, 6 and 9) and the hands, drawn last so
+// The dial inside the ring: a mark at each hour (longer at 12, 3, 6 and 9), the now marker (a bar where the hour
+// hand points, through every track to as deep as the marks, so its shape tells it apart when the backlight
+// washes the colours out) and the hands, drawn last so
 // they sit over everything, as the settings say (options.h: marks, hand colour, bolder hands). Angles are
 // TRIG_MAX_ANGLE a turn from 12 o'clock, with sin_lookup/cos_lookup (pebble.h). The hands have black
 // keylines; white is the default because on a reflective screen it reads brightest with the backlight off.
 #define MARK_GAP 4       // between the ring and the marks
 #define MARK_LEN 4
 #define MAJOR_LEN 9
+#define NOW_W 5
+#define NOW_IN 12        // how far the now marker reaches inside the ring
+#define NOW_CLEAR 10     // an hour mark closer to it than this, centre to centre, is left out
 // The hands' lengths with two tracks (ring_inner() 115); they scale with the dial.
 #define DESIGN_INNER 115
 #define HOUR_LEN 60
@@ -44,17 +49,20 @@ static const GColor8 kHands[] = { { .argb = GColorWhiteARGB8 }, { .argb = GColor
 
 static GColor hand_color(void) { return kHands[opt(OPT_HANDS) % ARRAY_LENGTH(kHands)]; }
 
-void dial_marks(GContext *ctx, GRect bounds, bool more) {
+void dial_marks(GContext *ctx, GRect bounds, time_t now, bool lit) {
   GPoint c = grect_center_point(&bounds);
+  int32_t now_a = ring_angle(now);
   int outer = ring_inner() - MARK_GAP;
   for (int h = 0; h < 12; h++) {
     bool major = h % 3 == 0;
     if (opt(OPT_MARKS) == MARKS_NONE || (!major && opt(OPT_MARKS) == MARKS_QUARTERS)) continue;
     int32_t a = TRIG_MAX_ANGLE * h / 12;
-    graphics_context_set_stroke_color(ctx, major || more ? GColorLightGray : GColorDarkGray);
+    if (ring_apart(a, now_a, outer) < NOW_CLEAR) continue;
+    graphics_context_set_stroke_color(ctx, major || lit ? GColorLightGray : GColorDarkGray);
     graphics_context_set_stroke_width(ctx, major ? 3 : 2);
     graphics_draw_line(ctx, at(c, a, outer - (major ? MAJOR_LEN : MARK_LEN)), at(c, a, outer));
   }
+  hand(ctx, c, now_a, ring_inner() - NOW_IN, PBL_DISPLAY_WIDTH / 2 + NOW_W, NOW_W, ring_accent());
 }
 
 void dial_hands(GContext *ctx, GRect bounds, const struct tm *t, bool seconds) {

@@ -13,11 +13,14 @@
 //   high, low            the temperature, yellow or ice blue
 //   a crosswind          "18X", red: over the settings' limit, and how strong it gets
 //   a flight category    its name, in aviationweather.gov's colours (VFR green, MVFR blue, IFR red, LIFR magenta)
-// They keep upright, so they read at a glance. One that would touch the last (by their widths) or now's
-// pointer and the hour hand is left out, and so is any in the ring's last hour: there the 12 hours come
+// They keep upright, so they read at a glance. One that would touch the last (by their widths) or the now
+// marker is left out, and so is any in the ring's last hour: there the 12 hours come
 // round to now again, so an icon just behind the hand would read as now.
-#define PIN_IN 11        // the icons' centres, in from the ring's inner edge
+#define PIN_IN 11        // the icons' centres, at least this far in from the ring's inner edge
+#define PIN_OFF 2        // a long label goes further in, to sit this far off the ring ...
+#define PIN_CLEAR 80     // ... but no closer to the dial's centre than this, clear of the big digits
 #define BACK_R 8         // the black disc behind each
+#define PILL_CLEAR 2     // and the black pill reaches this far above and below its text
 #define SPACE_PX 3       // icons at least this far apart, edge to edge
 #define NOW_PX 12        // and this far from now, edge to centre
 #define BEHIND 3600      // none in the ring's last this long
@@ -92,18 +95,10 @@ static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
   GSize size = pill_size(t, text, sizeof(text));
   GRect box = GRect(p.x - size.w / 2, p.y - 7, size.w, 14);
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, box, 4, GCornersAll);
+  graphics_fill_rect(ctx, grect_inset(box, GEdgeInsets(-PILL_CLEAR, 0)), 4, GCornersAll);
   graphics_context_set_text_color(ctx, color);
   graphics_draw_text(ctx, text, s_font, GRect(box.origin.x, p.y - 10, box.size.w, 16), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
-}
-
-// Px along the ring (radius r) between angles a and b, the short way round.
-static int apart_px(int32_t a, int32_t b, int r) {
-  int32_t d = (a - b) % TRIG_MAX_ANGLE;
-  if (d < 0) d += TRIG_MAX_ANGLE;
-  if (d > TRIG_MAX_ANGLE / 2) d = TRIG_MAX_ANGLE - d;
-  return (int)((int64_t)d * r * 6283 / 1000 / TRIG_MAX_ANGLE); // 2π r per turn
 }
 
 void pins_draw(GContext *ctx, GRect bounds, time_t now) {
@@ -111,18 +106,23 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
   time_t ahead = ring_ahead() < FULL - BEHIND ? ring_ahead() : FULL - BEHIND;
   int n = data_points(SLOT_PINS, now, now + ahead, pins, MAX_PINS);
   GPoint c = grect_center_point(&bounds);
-  int r = ring_inner() - PIN_IN;
+  int inner = ring_inner(), r = inner - PIN_IN;
   int32_t now_a = ring_angle(now), last = 0;
   int last_reach = -1; // none drawn yet
   for (int i = 0; i < n; i++) {
     const char *t = pins[i].text;
     int32_t a = ring_angle(pins[i].from);
     int half = reach(t);
-    if (apart_px(a, now_a, r) < half + NOW_PX) continue;
-    if (last_reach >= 0 && apart_px(a, last, r) < last_reach + half + SPACE_PX) continue;
+    if (ring_apart(a, now_a, r) < half + NOW_PX) continue;
+    if (last_reach >= 0 && ring_apart(a, last, r) < last_reach + half + SPACE_PX) continue;
     last = a;
     last_reach = half;
-    GPoint p = { c.x + sin_lookup(a) * r / TRIG_MAX_RATIO, c.y - cos_lookup(a) * r / TRIG_MAX_RATIO };
+    int32_t sin = sin_lookup(a), cos = cos_lookup(a);
+    int deep = half * (sin < 0 ? -sin : sin) / TRIG_MAX_RATIO; // its reach towards the centre
+    int at = inner - PIN_OFF - deep;
+    if (at < PIN_CLEAR + deep) at = PIN_CLEAR + deep;
+    if (at > r) at = r;
+    GPoint p = { c.x + sin * at / TRIG_MAX_RATIO, c.y - cos * at / TRIG_MAX_RATIO };
     if (!is_pill(t)) {
       graphics_context_set_fill_color(ctx, GColorBlack);
       graphics_fill_circle(ctx, p, BACK_R);

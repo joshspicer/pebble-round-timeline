@@ -9,8 +9,9 @@
 // second pair for what's only possible (a TAF's TEMPO), drawn as a stripe along the track's inner edge. A
 // calendar track's blocks ("e") are coloured here instead, since what's next changes with the time: what's
 // under way and the next to start are lit, later ones dim, and the next turns the theme's accent close to.
-// A black notch at now marks where the 12 hours start and end. A track with nothing to show is a gap, and
-// "Track guides" draws a dark hairline down each so it still shows where it is. The look-ahead style keeps only the next
+// The dial's now marker (dial.c) crosses every track where the 12 hours start and end. A track with nothing to
+// show in the ring's hours gives its room to the rest, which move outward in order; with "Track guides" on it
+// keeps it, and a dark hairline down each shows where it is. The look-ahead style keeps only the next
 // 6 hours, each 2 thinner than the last, so what's soon stands out and the rest tapers away. It tapers
 // rather than fades: a colour a step darker is near black on the reflective screen, with no backlight.
 // Arcs are graphics_fill_radial (pebble.h), angles TRIG_MAX_ANGLE a turn from 12 o'clock. At rest the
@@ -20,9 +21,7 @@
 #define OUTER_W 7        // the outside track
 #define TRACK_W 5        // each track inside it
 #define TRACK_GAP 3      // black between tracks
-#define NOTCH_DEG 3      // the black notch at now, degrees wide
 #define CUT_DEG 1        // the black cut where one event block meets the next
-#define POINTER 8        // the hour pointer's depth, in from the ring's inner edge
 #define SOON (15 * 60)   // the next event's block turns the accent colour this close
 #define MAX_SPANS 16
 #define FADE_STEP (2 * 3600) // look-ahead: each this long thinner ...
@@ -33,20 +32,12 @@
 typedef struct { GColor next, later; } CalendarColors;
 static const CalendarColors kRest = { { .argb = GColorLightGrayARGB8 }, { .argb = GColorDarkGrayARGB8 } };
 static const CalendarColors kLit = { { .argb = GColorWhiteARGB8 }, { .argb = GColorLightGrayARGB8 } };
-// The pointer, and an event that's close, by Theme (options.h).
+// The now marker, and an event that's close, by Theme (options.h).
 static const GColor8 kAccent[] = {
   [THEME_AMBER] = { .argb = GColorChromeYellowARGB8 },
   [THEME_GREEN] = { .argb = GColorSpringBudARGB8 },
   [THEME_ROSE] = { .argb = GColorMelonARGB8 },
 };
-
-static int tracks(void) { return opt(OPT_TRACKS) + 1; }
-static int track_w(int i) { return i ? TRACK_W : OUTER_W; }
-static int track_inset(int i) {
-  int inset = 0;
-  for (int k = 0; k < i; k++) inset += track_w(k) + TRACK_GAP;
-  return inset;
-}
 
 int32_t ring_angle(time_t t) {
   struct tm *tm = localtime(&t);
@@ -54,9 +45,17 @@ int32_t ring_angle(time_t t) {
   return (int32_t)((int64_t)TRIG_MAX_ANGLE * secs / (12 * 3600));
 }
 
-int ring_inner(void) { return PBL_DISPLAY_WIDTH / 2 - track_inset(tracks() - 1) - track_w(tracks() - 1); }
+int ring_apart(int32_t a, int32_t b, int r) {
+  int32_t d = (a - b) % TRIG_MAX_ANGLE;
+  if (d < 0) d += TRIG_MAX_ANGLE;
+  if (d > TRIG_MAX_ANGLE / 2) d = TRIG_MAX_ANGLE - d;
+  return (int)((int64_t)d * r * 6283 / 1000 / TRIG_MAX_ANGLE); // 2π r per turn
+}
 
 static bool s_ahead; // this draw is the look-ahead style
+static int s_inner = PBL_DISPLAY_WIDTH / 2 - OUTER_W; // this draw's inner edge
+
+int ring_inner(void) { return s_inner; }
 
 // An arc from t0 to t1 (arc clips them). `inset` is the track's outer edge, px in.
 static void span_arc(GContext *ctx, GRect b, time_t t0, time_t t1, int inset, int width, GColor c) {
@@ -94,11 +93,11 @@ static void guide(GContext *ctx, GRect b, time_t now, int inset, int width) {
   span_arc(ctx, b, now, now + ring_ahead(), inset + mid, 1, GColorDarkGray);
 }
 
-// A black cut across the tracks, `deg` degrees wide, centred on t.
-static void cut(GContext *ctx, GRect b, time_t t, int deg, int from, int width) {
-  int32_t a = ring_angle(t), half = DEG_TO_TRIGANGLE(deg) / 2;
+// A black cut across a track, centred on t.
+static void cut(GContext *ctx, GRect b, time_t t, int inset, int width) {
+  int32_t a = ring_angle(t), half = DEG_TO_TRIGANGLE(CUT_DEG) / 2;
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_radial(ctx, grect_inset(b, GEdgeInsets(from)), GOvalScaleModeFitCircle, width, a - half, a + half);
+  graphics_fill_radial(ctx, grect_inset(b, GEdgeInsets(inset)), GOvalScaleModeFitCircle, width, a - half, a + half);
 }
 
 static int hex_digit(char c) { return c >= 'A' ? (c - 'A' + 10) & 15 : (c - '0') & 15; }
@@ -112,43 +111,28 @@ static bool span_color(const char *text, int pair, bool lit, GColor *out) {
   return out->a != 0;
 }
 
-static void track(GContext *ctx, GRect b, time_t now, int i, bool lit, GColor accent) {
+// Track i, `inset` px in and `w` wide; false if it has nothing to show and gives up its room.
+static bool track(GContext *ctx, GRect b, time_t now, int i, int inset, int w, bool lit) {
   const CalendarColors *c = lit ? &kLit : &kRest;
-  int inset = track_inset(i), w = track_w(i);
   Span s[MAX_SPANS];
+  int n = data_spans(SLOT_TRACK0 + i, now, now + ring_ahead(), s, MAX_SPANS);
   if (opt(OPT_GUIDES)) guide(ctx, b, now, inset, w);
-  int n = data_spans(SLOT_TRACK0 + i, now, now + AHEAD, s, MAX_SPANS);
+  else if (!n) return false;
   bool next_lit = false;
   for (int k = 0; k < n; k++) {
     GColor col;
     if (s[k].text[0] == 'e' && !s[k].text[1]) { // a calendar block
       bool ahead = s[k].from > now, on = !ahead || !next_lit;
       if (ahead && on) next_lit = true;
-      col = !on ? c->later : ahead && s[k].from - now <= SOON ? accent : c->next;
+      col = !on ? c->later : ahead && s[k].from - now <= SOON ? ring_accent() : c->next;
       arc(ctx, b, now, s[k].from, s[k].to, inset, w, 0, col);
-      if (ahead) cut(ctx, b, s[k].from, CUT_DEG, inset, w);
+      if (ahead) cut(ctx, b, s[k].from, inset, w);
       continue;
     }
     if (span_color(s[k].text, 0, lit, &col)) arc(ctx, b, now, s[k].from, s[k].to, inset, w, 0, col);
     if (span_color(s[k].text, 1, lit, &col)) arc(ctx, b, now, s[k].from, s[k].to, inset, w, STRIPE, col);
   }
-}
-
-// A small triangle at the ring's inner edge where the hour hand points: the hour hand is now.
-static void pointer(GContext *ctx, GRect b, time_t now, GColor color) {
-  GPoint c = grect_center_point(&b);
-  int32_t a = ring_angle(now), half = DEG_TO_TRIGANGLE(5);
-  int r = ring_inner() - 1, tip = r - POINTER;
-  GPoint p[] = {
-    { c.x + sin_lookup(a - half) * r / TRIG_MAX_RATIO, c.y - cos_lookup(a - half) * r / TRIG_MAX_RATIO },
-    { c.x + sin_lookup(a + half) * r / TRIG_MAX_RATIO, c.y - cos_lookup(a + half) * r / TRIG_MAX_RATIO },
-    { c.x + sin_lookup(a) * tip / TRIG_MAX_RATIO, c.y - cos_lookup(a) * tip / TRIG_MAX_RATIO },
-  };
-  GPathInfo info = { ARRAY_LENGTH(p), p };
-  GPath *path = gpath_create(&info);
-  graphics_context_set_fill_color(ctx, color);
-  gpath_draw_filled(ctx, path);
-  gpath_destroy(path);
+  return true;
 }
 
 GColor ring_accent(void) { return kAccent[opt(OPT_THEME) % ARRAY_LENGTH(kAccent)]; }
@@ -157,7 +141,11 @@ time_t ring_ahead(void) { return opt(OPT_RING) == RING_AHEAD ? FADE_STEP * FADE_
 
 void ring_draw(GContext *ctx, GRect bounds, time_t now, bool lit) {
   s_ahead = opt(OPT_RING) == RING_AHEAD;
-  for (int i = 0; i < tracks(); i++) track(ctx, bounds, now, i, lit, ring_accent());
-  cut(ctx, bounds, now, NOTCH_DEG, 0, PBL_DISPLAY_WIDTH / 2 - ring_inner());
-  pointer(ctx, bounds, now, ring_accent());
+  int inset = 0;
+  for (int i = 0; i <= opt(OPT_TRACKS); i++) {
+    int w = inset ? TRACK_W : OUTER_W;
+    if (track(ctx, bounds, now, i, inset, w, lit)) inset += w + TRACK_GAP;
+  }
+  // With no track at all, the outside one's room is still kept, for the now marker.
+  s_inner = PBL_DISPLAY_WIDTH / 2 - (inset ? inset - TRACK_GAP : OUTER_W);
 }

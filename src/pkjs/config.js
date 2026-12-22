@@ -68,7 +68,7 @@ var SECTIONS = [
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
       { def: 'two', sub: 'More make the dial inside a little smaller' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
-    toggle('guides', 'Track guides', 'A hairline where a track has nothing to show', true),
+    toggle('guides', 'Track guides', 'A hairline where a track has nothing to show. Off, the others take its room.', true),
     choice('marks', 'Hour marks', [['all', 'Every hour'], ['quarters', '12, 3, 6 and 9'], ['none', 'None']]),
     choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
   { title: 'Icons on the ring', settings: [
