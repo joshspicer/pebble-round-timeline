@@ -2,13 +2,13 @@ Your next 12 hours, around the edge of the dial. Built for Pebble Round 2.
 
 The hour hand points at now, and the ring runs from there round to the same place 12 hours on:
 
-- The sky, outside: daylight from sunrise to sunset, with rain and snow cut into it when they're on the way.
+- The sky, outside: daylight from sunrise to sunset, twilight either side, with rain and snow cut into it when they're on the way.
 - Your calendar, inside it: each event as a block for its length. What's under way and what's next are lit, and the next one turns amber in its last 15 minutes.
 - In the middle: the date, and your next event with a countdown ("14:12 in 5h 20m").
-- Flying? Put the airports in the event ("Fly KPAE-KBOI") and each code takes the colour of its forecast flight category for that time. It can buzz if the forecast gets worse.
-- Icons at the spot, just inside the ring: sunrise and sunset, rain or snow starting, the day's high and low, where an airport's flight category changes (IFR, VFR again), and (if you like) your events.
+- Flying? Put the airports in the event ("Fly KPAE-KBOI") and each code takes the colour of its forecast flight category for that time. It can buzz if the forecast gets worse. Set your own crosswind limit, and the ring shows when your airport's runway is over it, and how strong it gets.
+- Icons at the spot, just inside the ring: sunrise and sunset, rain or snow starting, the day's high and low, where an airport's flight category changes (IFR, VFR again), and (if you like) your events and when landings start to count for night currency.
 
-Choose 1 to 4 tracks and what each shows: sky and rain, daylight, rain and snow, your calendar, temperature, wind, cloud cover, the UV index, air quality, or an airport's METAR and TAF as flight categories (TEMPO and PROB as a thin stripe). A track stays blank until there's something to see: rain, a cold snap or heat, a strong wind, cloud, high UV, poor air, or MVFR and below.
+Choose 1 to 4 tracks and what each shows: sky and rain, daylight, rain and snow, your calendar, temperature, wind, cloud cover, the UV index, air quality, or an airport's METAR and TAF as flight categories (TEMPO and PROB as a thin stripe) or its crosswind. A track stays blank until there's something to see: rain, a cold snap or heat, a strong wind, cloud, high UV, poor air, a crosswind, or MVFR and below.
 
 White hands with black keylines read even with the backlight off. Flick your wrist twice for More Info (the first flick lights the screen, as usual): the ring brightens, the temperature and the next sunrise or sunset come up, and the face names the event after next, or spells out your trip's forecasts.
 

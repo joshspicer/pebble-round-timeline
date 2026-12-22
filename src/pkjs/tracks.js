@@ -17,6 +17,8 @@ function code(rest, lit) { return hex(rest) + hex(lit); }
 
 var DAY = { amber: code(rgb(2, 1, 0), rgb(3, 2, 0)), green: code(rgb(0, 2, 0), rgb(1, 3, 1)),
   rose: code(rgb(2, 1, 1), rgb(3, 2, 2)) };
+// Civil twilight, either side of the day.
+var DUSK = code(rgb(1, 0, 2), rgb(2, 1, 3));
 var RAIN = code(rgb(0, 1, 2), rgb(1, 1, 3)), SNOW = code(rgb(2, 2, 2), rgb(3, 3, 3));
 var YELLOW = code(rgb(2, 2, 0), rgb(3, 3, 0)), ORANGE = code(rgb(2, 1, 0), rgb(3, 1, 0));
 var RED = code(rgb(2, 0, 0), rgb(3, 0, 0)), VIOLET = code(rgb(2, 0, 2), rgb(3, 0, 3));
@@ -50,9 +52,16 @@ var AIR_BANDS = [{ upTo: 51, code: '' }, { upTo: 101, code: YELLOW },
   { upTo: 151, code: ORANGE }, { upTo: 201, code: RED }, { upTo: 301, code: VIOLET },
   { code: code(rgb(2, 0, 1), rgb(2, 0, 1)) }];
 
-// Flight categories (taf.js: the METAR's hour, then the TAF) in aviationweather.gov's colours: MVFR blue, IFR red, LIFR magenta; VFR is a gap.
+// Flight categories (taf.js: the METAR's hour, then the TAF) in aviationweather.gov's colours: MVFR blue, IFR
+// red, LIFR magenta; VFR is a gap.
 var FLIGHT = { MVFR: code(rgb(0, 1, 3), rgb(0, 2, 3)), IFR: RED, LIFR: VIOLET, VFR: '' };
 var CLEAR = '0000'; // GColorClear at rest and lit: nothing drawn under a stripe
+
+// A crosswind (knots) against the settings' limit: red from it, yellow from two thirds of it, else a gap.
+function crosswind(knots, limit) { return knots >= limit ? RED : knots * 3 >= limit * 2 ? YELLOW : ''; }
+
+// A period's colour with, in its stripe, that of the worse one that's possible (none: undefined or the same).
+function striped(main, possible) { return possible && possible !== main ? (main || CLEAR) + possible : main; }
 
 // Layers of intervals [{start, end, text}], the first on top, as one track's spans from..to: each piece
 // takes the top layer under it; neighbours of one colour join.
@@ -110,15 +119,16 @@ function steps(rows, key, step, bands) {
 
 // Each kind shows only what's worth a look; the rest (night, mild, calm, clear, good air, VFR) is a gap, as a
 // calendar track is between events.
-// ctx: { now, theme, rainMin, sun: [[t, 'Sunrise'|'Sunset']], slots: [{start, mm, snowCm}],
+// ctx: { now, theme, rainMin, limit, sun: [[t, 'Sunrise'|'Sunset']], light: [{start, end}] (sun.js),
+//        slots: [{start, mm, snowCm}],
 //        hourly: [{start, temp, wind, cloud, uv}], air: [{start, aqi}], events: [[start, title, end]],
-//        taf: [{start, end, category}] }
+//        taf: [{start, end, category, possible}], crosswinds: [{start, end, knots, possible}] (runways.js) }
 var KINDS = {
   sky: function (ctx) {
-    return [rainSpells(ctx), paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber)];
+    return [rainSpells(ctx)].concat(KINDS.daylight(ctx));
   },
   daylight: function (ctx) {
-    return [paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber)];
+    return [paint(daylight(ctx.sun, ctx.now), DAY[ctx.theme] || DAY.amber), paint(ctx.light || [], DUSK)];
   },
   rain: function (ctx) {
     return [ctx.slots.filter(function (s) { return s.mm >= ctx.rainMin; }).map(function (s) {
@@ -132,8 +142,12 @@ var KINDS = {
   air: function (ctx) { return [steps(ctx.air, 'aqi', 3600, AIR_BANDS)]; },
   taf: function (ctx) {
     return [(ctx.taf || []).map(function (p) {
-      var main = FLIGHT[p.category] || '';
-      return { start: p.start, end: p.end, text: p.possible ? (main || CLEAR) + FLIGHT[p.possible] : main };
+      return { start: p.start, end: p.end, text: striped(FLIGHT[p.category] || '', FLIGHT[p.possible]) };
+    })];
+  },
+  crosswind: function (ctx) {
+    return [(ctx.crosswinds || []).map(function (p) {
+      return { start: p.start, end: p.end, text: striped(crosswind(p.knots, ctx.limit), crosswind(p.possible, ctx.limit)) };
     })];
   }
 };

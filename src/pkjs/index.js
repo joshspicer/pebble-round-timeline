@@ -1,6 +1,6 @@
 // Phone side of Round Timeline (PebbleKit JS). It gathers the day ahead (sunrise and sunset, rain, the
-// hourly weather and air quality from Open-Meteo, no key; an airport's METAR and TAF from
-// aviationweather.gov, no key, taf.js; events from the phone's calendar, sources.js),
+// hourly weather and air quality from Open-Meteo, no key; an airport's METAR, TAF and runways from
+// aviationweather.gov, no key, taf.js and runways.js; events from the phone's calendar, sources.js),
 // works out the ring's tracks (tracks.js) and icons (pins.js) as the settings say (config.js), and sends
 // them as schedules (schedule.js). Sent on start, when the calendar changes, and whenever the face asks
 // (REFRESH: as often as the settings say, with More Info, on reconnect). README.md lists every message key.
@@ -12,6 +12,8 @@ var demo = require('./demo');
 var config = require('./config');
 var taf = require('./taf');
 var trips = require('./trips');
+var runways = require('./runways');
+var sun = require('./sun');
 
 var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
@@ -20,6 +22,7 @@ var POSITION = 'position'; // localStorage: the last position the phone gave, fo
 var TRIPS = 'trips';      // localStorage: the trips' last categories, to tell when one gets worse
 var NOTES = 'notes';      // localStorage: notes for the settings page (config.pageURL)
 var KEPT_FOR = 24 * 3600;  // a kept answer stands in this long (tracks.js SPAN: what's past is cut off)
+var RUNWAYS_FOR = 7 * KEPT_FOR; // an airport's runways aren't asked for again within this
 
 var last = null; // the last day gathered, so a calendar change can be sent with the weather it had
 
@@ -42,7 +45,10 @@ function stored(name) { return parse(localStorage.getItem(name)) || {}; }
 
 // `url`'s answer, kept in localStorage under `name`; when one doesn't come (no signal, a server down) the
 // last kept for the same URL stands in for a day, so the ring keeps what it had rather than going blank.
-function answer(name, url, done) {
+// With `fresh` (seconds), one kept less than that long ago is used without asking.
+function answer(name, url, done, fresh) {
+  var had = parse(localStorage.getItem(name));
+  if (fresh && had && had.url === url && Date.now() / 1000 - had.at < fresh) { done(parse(had.text)); return; }
   get(url, function (text) {
     var body = parse(text), now = Date.now() / 1000;
     if (body) {
@@ -50,8 +56,7 @@ function answer(name, url, done) {
       done(body);
       return;
     }
-    var kept = parse(localStorage.getItem(name));
-    done(kept && kept.url === url && now - kept.at < KEPT_FOR ? parse(kept.text) : null);
+    done(had && had.url === url && now - had.at < KEPT_FOR ? parse(had.text) : null);
   });
 }
 
@@ -77,8 +82,8 @@ function airURL(lat, lon) {
   return 'https://air-quality-api.open-meteo.com/v1/air-quality?' + where(lat, lon) + '&hourly=us_aqi&forecast_days=2';
 }
 
-// The latest METARs or TAFs (aviationweather.gov Data API, `kind` metar or taf; JSON, a list with one entry
-// per report) of some airports, by ICAO code.
+// The latest METARs or TAFs, or the details, of some airports (aviationweather.gov Data API, `kind` metar, taf
+// or airport; JSON, a list with one entry each), by ICAO code.
 function reportURL(kind, ids) { return 'https://aviationweather.gov/api/data/' + kind + '?ids=' + ids + '&format=json'; }
 
 // Those lists as each airport's periods: { KBOI: taf.timeline(...) }.
@@ -91,7 +96,7 @@ function timelines(ids, metars, tafs) {
   return out;
 }
 
-// The answers (Open-Meteo's weather and air; the airport's METAR and TAF lists, as `airport`) as the
+// The answers (Open-Meteo's weather and air; the airport's METAR, TAF and details lists, as `airport`) as the
 // context tracks.js and pins.js take.
 function context(now, w, a, airport) {
   var off = (w && w.utc_offset_seconds) || 0, ctx = { now: now, sun: [], slots: [], hourly: [], air: [] };
@@ -100,6 +105,7 @@ function context(now, w, a, airport) {
       ctx.sun.push([unix(r, off), 'Sunrise']);
       if (w.daily.sunset && w.daily.sunset[i]) ctx.sun.push([unix(w.daily.sunset[i], off), 'Sunset']);
     });
+    ctx.sunsets = ctx.sun.filter(function (e) { return e[1] === 'Sunset'; }).map(function (e) { return e[0]; });
     ctx.sun = ctx.sun.filter(function (e) { return e[0] > now; }).sort(function (x, y) { return x[0] - y[0]; });
   }
   var m = w && w.minutely_15, h = w && w.hourly;
@@ -119,7 +125,10 @@ function context(now, w, a, airport) {
     ctx.air = a.hourly.time.map(function (t, i) { return { start: unix(t, aoff), aqi: a.hourly.us_aqi[i] }; });
   }
   if (w && w.current) ctx.current = w.current.temperature_2m;
-  ctx.taf = taf.timeline(airport.metar && airport.metar[0], airport.taf && airport.taf[0]);
+  if (w && typeof w.latitude === 'number') ctx.light = sun.light(w.latitude, w.longitude, now, now + KEPT_FOR);
+  var metar = airport.metar && airport.metar[0], forecast = airport.taf && airport.taf[0];
+  ctx.taf = taf.timeline(metar, forecast);
+  ctx.crosswinds = runways.timeline(runways.ends(airport.details && airport.details[0]), metar, forecast);
   return ctx;
 }
 
@@ -135,14 +144,15 @@ function plans(ctx, s) { return trips.forecasts(planned(ctx.events, s, ctx.now),
 function build(ctx, s) {
   ctx.theme = s.theme;
   ctx.rainMin = RAIN_MM[s.rain];
+  ctx.limit = parseInt(s.limit, 10); // "15_kt"
   var msg = {
     EVENTS: schedule.encode((ctx.events || []).filter(function (e) { return e[0] > ctx.now; })),
     TRIPS: schedule.encode(trips.lines(plans(ctx, s))),
     SUN: schedule.encode(ctx.sun),
     TEMP: ctx.current === undefined ? '' :
       schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
-    PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
-      flight: s.pin_flight, fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
+    PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, night: s.pin_night, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
+      flight: s.pin_flight, crosswind: s.pin_crosswind, fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
   };
   config.trackKinds(s).forEach(function (k, i) { msg['TRACK' + i] = k ? schedule.encode(tracks.track(k, ctx)) : ''; });
   return msg;
@@ -194,12 +204,15 @@ function sample() {
   return config.load().sample || !!(w && /^qemu/.test(w.model || ''));
 }
 
-// What the airport's reports showed, for the settings page: its name and whether it has a TAF.
-function found(metar, tafs) {
+// What the airport's reports showed, for the settings page: its name, whether it has a TAF, and if its
+// crosswind can't be told (`details` asked for, and no runway headings in them).
+function found(metar, tafs, details) {
   if (!metar.length) return { text: 'No reports from here', warn: true };
   var name = metar[0].name || metar[0].icaoId;
   if (!tafs) return { text: name }; // the TAF didn't come this time: nothing to say about it
-  return tafs.length ? { text: name + ' · METAR and TAF' } : { text: name + ' · METAR only, no TAF', warn: true };
+  if (!tafs.length) return { text: name + ' · METAR only, no TAF', warn: true };
+  if (details && !runways.ends(details[0]).length) return { text: name + ' · METAR and TAF, no runway headings', warn: true };
+  return { text: name + ' · METAR and TAF' };
 }
 
 // Keeps a note for the settings page on setting `id` at `value`.
@@ -217,13 +230,19 @@ function refresh() {
   var got = {}, waiting = 1, away = trips.ids(planned(sources.list(), s, Date.now() / 1000));
   var settle = function () {
     if (--waiting) return;
-    if (got.metar) note('airport', s.airport, found(got.metar, got.taf));
-    last = context(Date.now() / 1000, got.weather, got.air, { metar: got.metar, taf: got.taf });
+    if (got.metar) note('airport', s.airport, found(got.metar, got.taf, across && got.details));
+    last = context(Date.now() / 1000, got.weather, got.air, { metar: got.metar, taf: got.taf,
+      details: got.details });
     last.reports = timelines(away, got.tripMetars, got.tripTafs);
     deliver(s);
   };
-  var ask = function (name, url) { waiting++; answer(name, url, function (b) { got[name] = b; settle(); }); };
-  if (s.airport && (kinds.indexOf('taf') >= 0 || s.pin_flight)) {
+  var ask = function (name, url, fresh) {
+    waiting++;
+    answer(name, url, function (b) { got[name] = b; settle(); }, fresh);
+  };
+  var across = kinds.indexOf('crosswind') >= 0 || s.pin_crosswind;
+  if (s.airport && across) ask('details', reportURL('airport', s.airport), RUNWAYS_FOR);
+  if (s.airport && (across || kinds.indexOf('taf') >= 0 || s.pin_flight)) {
     ask('metar', reportURL('metar', s.airport));
     ask('taf', reportURL('taf', s.airport));
   }

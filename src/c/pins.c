@@ -9,7 +9,9 @@
 //   sunrise and sunset   half a sun on the horizon, yellow or orange
 //   rain, snow           a blue drop, a white flake
 //   an event             a white ring
+//   night landings count a crescent moon
 //   high, low            the temperature, yellow or ice blue
+//   a crosswind          "18X", red: over the settings' limit, and how strong it gets
 //   a flight category    its name, in aviationweather.gov's colours (VFR green, MVFR blue, IFR red, LIFR magenta)
 // They keep upright, so they read at a glance. One that would touch the last (by their widths) or now's
 // pointer and the hour hand is left out, and so is any in the ring's last hour: there the 12 hours come
@@ -60,11 +62,19 @@ static void ring_icon(GContext *ctx, GPoint p) {
   graphics_draw_circle(ctx, p, 3);
 }
 
-static bool is_pill(const char *t) { return t[0] == 'H' || t[0] == 'L' || t[0] == 'C'; }
+static void moon(GContext *ctx, GPoint p) {
+  graphics_context_set_fill_color(ctx, GColorPastelYellow);
+  graphics_fill_circle(ctx, p, 5);
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_circle(ctx, GPoint(p.x + 3, p.y - 2), 4);
+}
 
-// A pill's text: "39°" for a high or low ("H39"), the category for a flight category ("CIFR").
+static bool is_pill(const char *t) { return t[0] == 'H' || t[0] == 'L' || t[0] == 'C' || t[0] == 'X'; }
+
+// A pill's text: "39°" for a high or low ("H39"), the category for a flight category ("CIFR"), "18X" for a
+// crosswind ("X18").
 static GSize pill_size(const char *t, char *text, size_t size) {
-  snprintf(text, size, t[0] == 'C' ? "%s" : "%s\xc2\xb0", t + 1);
+  snprintf(text, size, t[0] == 'C' ? "%s" : t[0] == 'X' ? "%sX" : "%s\xc2\xb0", t + 1);
   GSize s = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 60, 20), GTextOverflowModeFill,
                                                   GTextAlignmentCenter);
   return GSize(s.w + 4, 14);
@@ -123,6 +133,8 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
       case 'D': drop(ctx, p); break;
       case 'F': flake(ctx, p); break;
       case 'E': ring_icon(ctx, p); break;
+      case 'N': moon(ctx, p); break;
+      case 'X': pill(ctx, p, t, GColorRed); break;
       case 'H': pill(ctx, p, t, GColorChromeYellow); break;
       case 'L': pill(ctx, p, t, GColorCeleste); break;
       case 'C': pill(ctx, p, t, trip_color(t + 1)); break;

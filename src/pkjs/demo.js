@@ -3,6 +3,7 @@
 // cloud lifting by evening under a METAR lower than it forecast, with fog where the flight's going. It goes
 // through the same tracks, trips and icons as the real thing (index.js build).
 var taf = require('./taf');
+var runways = require('./runways');
 
 // The local time `hours` from today's midnight, in the phone's zone.
 function at(now, hours) {
@@ -30,18 +31,23 @@ function context(now) {
   }
   // MVFR under a 2,500 ft ceiling, IFR at 800 ft from 1h 30m, becoming MVFR between 3h 30m and 4h (IFR at
   // times till 5h), VFR from 5h.
+  // The wind veers across the runway, to 18 kt in the gusts, and drops as it clears.
   var from = Math.floor(now / 3600) * 3600 - 3600, ovc = function (ft) { return [{ cover: 'OVC', base: ft }]; };
   var report = { validTimeTo: from + 24 * 3600, fcsts: [
-    { timeFrom: from, timeTo: now + 5400, visib: '6+', clouds: ovc(2500) },
-    { timeFrom: now + 5400, timeTo: now + 12600, fcstChange: 'FM', visib: 4, clouds: ovc(800) },
-    { timeFrom: now + 12600, timeTo: now + 14400, fcstChange: 'BECMG', clouds: ovc(2000) },
+    { timeFrom: from, timeTo: now + 5400, visib: '6+', clouds: ovc(2500), wdir: 210, wspd: 12 },
+    { timeFrom: now + 5400, timeTo: now + 12600, fcstChange: 'FM', visib: 4, clouds: ovc(800), wdir: 250, wspd: 13, wgst: 19 },
+    { timeFrom: now + 12600, timeTo: now + 18000, timeBec: now + 14400, fcstChange: 'BECMG', clouds: ovc(2000) },
     { timeFrom: now + 14400, timeTo: now + 18000, fcstChange: 'TEMPO', visib: 2, clouds: ovc(600) },
-    { timeFrom: now + 18000, timeTo: from + 24 * 3600, fcstChange: 'FM', visib: '6+', clouds: [{ cover: 'SCT', base: 4000 }] }] };
-  var here = taf.timeline({ obsTime: now - 1200, visib: '6+', clouds: [{ cover: 'BKN', base: 500 }] }, report);
+    { timeFrom: now + 18000, timeTo: from + 24 * 3600, fcstChange: 'FM', visib: '6+', clouds: [{ cover: 'SCT', base: 4000 }],
+      wdir: 220, wspd: 8 }] };
+  var metar = { obsTime: now - 1200, visib: '6+', clouds: [{ cover: 'BKN', base: 500 }], wdir: 200, wspd: 9 };
+  var here = taf.timeline(metar, report);
+  var paine = runways.ends({ magdec: '16E', runways: [{ id: '16R/34L', dimension: '9010x150', alignment: 179 }] });
   var there = taf.timeline(null, { validTimeTo: from + 24 * 3600, fcsts: [
     { timeFrom: from, timeTo: from + 24 * 3600, visib: 2, clouds: ovc(700) }] });
   return {
-    now: now, taf: here, reports: { KPAE: here, KBOI: there }, sun: sun.filter(function (e) { return e[0] > now; }),
+    now: now, taf: here, crosswinds: runways.timeline(paine, metar, report), sunsets: [at(now, 16.32)],
+    light: [0, 24].map(function (day) { return { start: at(now, day + 7.3), end: at(now, day + 16.9) }; }), reports: { KPAE: here, KBOI: there }, sun: sun.filter(function (e) { return e[0] > now; }),
     slots: slots, hourly: hourly, air: air, current: 6,
     events: [[now - 1200, 'Coffee with Sam', now + 1500], [now + 5 * 3600 + 1200, 'Fly KPAE-KBOI', now + 6 * 3600 + 3000],
       [now + 9 * 3600 + 1800, 'Ground school', now + 11 * 3600 + 1800]]

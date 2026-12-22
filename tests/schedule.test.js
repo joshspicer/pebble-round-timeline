@@ -105,6 +105,7 @@ test('tracks: layers overlay, neighbours of one colour join, gaps stay gaps', fu
   var ctx = require('../src/pkjs/demo').context(1797480000);
   ctx.theme = 'amber';
   ctx.rainMin = 0.1;
+  ctx.limit = 15;
   tracks.KINDS.forEach(function (k) {
     var lines = tracks.track(k, ctx);
     assert.ok(lines.length, k);
@@ -143,7 +144,7 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   // A BECMG group's change comes some time in its window: the worse of before and after until it ends.
   assert.deepStrictEqual(taf.periods({ validTimeTo: 300, fcsts: [
     { timeFrom: 0, timeTo: 300, visib: 2, clouds: [] },
-    { timeFrom: 100, timeTo: 200, fcstChange: 'BECMG', visib: '6+' }] }),
+    { timeFrom: 100, timeTo: 300, timeBec: 200, fcstChange: 'BECMG', visib: '6+' }] }),
   [{ start: 0, end: 200, category: 'IFR' }, { start: 200, end: 300, category: 'VFR' }]);
   // A TEMPO or PROB group takes what it leaves out from the main line; one no worse than it adds nothing.
   var tempo = { validTimeTo: 300, fcsts: [{ timeFrom: 0, timeTo: 300, visib: '6+', clouds: [{ cover: 'OVC', base: 2000 }] },
@@ -192,10 +193,38 @@ test('icons: sun, rain starting, events, the high and low, and flight categories
   assert.deepStrictEqual(pins.pins(ctx, on), [[1800, 'D'], [1800, 'E'], [3600, 'R'], [3600, 'L2'], [7200, 'S'], [7200, 'H10']]);
   assert.deepStrictEqual(pins.pins(ctx, { temp: true, fahrenheit: true }), [[3600, 'L36'], [7200, 'H50']]);
   assert.deepStrictEqual(pins.pins(ctx, {}), []);
+  // The crosswind's in the middle of its stretch over the limit, with the most it gets to; the moon's an hour after sunset, even just after.
+  ctx.limit = 15;
+  ctx.crosswinds = [[0, 14], [3600, 15], [7200, 21], [10800, 9], [14400, 16]].map(function (p) {
+    return { start: p[0], end: p[0] + 3600, knots: p[1] };
+  });
+  assert.deepStrictEqual(pins.pins(ctx, { crosswind: true }), [[7200, 'X21'], [16200, 'X16']]);
+  ctx.sunsets = [-1800, 7200, -7200];
+  assert.deepStrictEqual(pins.pins(ctx, { night: true }), [[1800, 'N'], [10800, 'N']]);
   // A flight category icon where it changes, not where it stands already.
   ctx.taf = [{ start: -600, end: 1800, category: 'IFR' }, { start: 1800, end: 5400, category: 'MVFR' },
     { start: 5400, end: 9000, category: 'VFR' }];
   assert.deepStrictEqual(pins.pins(ctx, { flight: true }), [[1800, 'CMVFR'], [5400, 'CVFR']]);
+});
+
+test('civil twilight: either side of the day, as the US Naval Observatory has it', function () {
+  // Seattle, 2026-12-22 PST (aa.usno.navy.mil/data/api): 07:19 to 16:57, sunrise 07:55, sunset 16:21.
+  var sun = require('../src/pkjs/sun'), tracks = require('../src/pkjs/tracks'), midnight = Date.UTC(2026, 11, 22, 8) / 1000;
+  var light = sun.light(47.6, -122.33, midnight, midnight + 86400);
+  assert.strictEqual(light.length, 1);
+  assert.ok(Math.abs(light[0].start - (midnight + 439 * 60)) <= 120 && Math.abs(light[0].end - (midnight + 1017 * 60)) <= 120);
+  assert.deepStrictEqual(sun.light(80, 20, midnight, midnight + 86400), []); // polar night
+  var day = tracks.track('daylight', { now: midnight, theme: 'amber', light: light,
+    sun: [[midnight + 475 * 60, 'Sunrise'], [midnight + 981 * 60, 'Sunset']] });
+  assert.deepStrictEqual(day.map(function (l) { return l[1]; }), ['D2E7', 'E4F8', 'D2E7', '']);
+});
+
+test('crosswind track: red from the limit, yellow from two thirds, what is possible as a stripe', function () {
+  var ctx = { now: 0, limit: 15, crosswinds: [[9], [10], [15], [9, 20], [10, 14]].map(function (k, i) {
+    return { start: i * 100, end: i * 100 + 100, knots: k[0], possible: k[1] };
+  }) };
+  assert.deepStrictEqual(require('../src/pkjs/tracks').track('crosswind', ctx),
+    [[100, 'E8FC'], [200, 'E0F0'], [300, '0000E0F0'], [400, 'E8FC'], [500, '']]);
 });
 
 test('settings: the track count hides the tracks past it', function () {

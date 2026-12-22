@@ -12,23 +12,26 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 
 - **The ring is 1 to 4 tracks** on the 12-hour dial (`src/c/ring.c`), each showing one kind of data
   (`src/pkjs/tracks.js`). By default, two:
-  - **sky and rain**, outside: daylight from sunrise to sunset, and rain (blue) or snow (white) cut into
+  - **sky and rain**, outside: daylight from sunrise to sunset, civil twilight either side of it (purple), and rain (blue) or snow (white) cut into
     it, by day or night;
   - **your calendar**, inside it: each event a block for its length, with a black cut where one meets the
     next. What's under way and the next event (the one the face names) are lit, later ones dim, and the
     next turns the accent colour in its last 15 minutes.
 
-  The other kinds: daylight alone; rain and snow by how heavy; temperature, below 10° in blues and above
+  The other kinds: daylight and twilight alone; rain and snow by how heavy; temperature, below 10° in blues and above
   25° in yellow to red; wind by the Beaufort scale (from a moderate breeze); cloud cover by oktas (from
   scattered); the UV index in the WHO's colours (from moderate); and air quality, the US AQI in the EPA's
   colours (from moderate); and an airport's METAR + TAF as flight categories in aviationweather.gov's
-  colours (MVFR blue, IFR red, LIFR magenta): what the METAR saw, for the hour it stands, then the TAF. Like the calendar between events, a track is blank when there's
+  colours (MVFR blue, IFR red, LIFR magenta): what the METAR saw, for the hour it stands, then the TAF; and the crosswind there,
+  yellow from two thirds of your limit and red from it. Like the calendar between events, a track is blank when there's
   nothing to see: night, dry, mild, calm, clear, good air, VFR. A dark hairline down each track ("Track
   guides") keeps an empty one in sight. More tracks move the dial in: the text and hands scale with it.
 - **Icons at the spot** (`src/c/pins.c`): just inside the ring where the hour hand will point when it
-  happens: sunrise and sunset, rain or snow starting, events starting, the high and low of the hours
+  happens: sunrise and sunset, when landings start to count for night currency (a moon an hour after sunset, 14 CFR
+  61.57(b)(1); off by default), rain or snow starting, events starting, the high and low of the hours
   the ring shows, and the airport's flight category changing ("IFR" in red where it turns IFR, "VFR" in
-  green where it clears). Each can be turned off. Icons are spaced by their widths, and none sits by the pointer
+  green where it clears). A crosswind at your limit or over has how strong it gets ("18X") in the middle of its
+  stretch. Each can be turned off. Icons are spaced by their widths, and none sits by the pointer
   or in the ring's last hour, where the 12 hours come round to now again and an icon just behind the hand
   would read as now.
 - **Now** is where the hour hand points, marked by a pointer at the ring's inner edge and a black notch
@@ -56,12 +59,13 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`:
 
 - **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
-  each shows, the airport for a METAR + TAF track, and daylight colour. A track that repeats another
-  (Daylight with Sky and rain, say) or a METAR + TAF track without an airport is flagged on the page. Once
+  each shows, the airport for the METAR + TAF and crosswind tracks, your crosswind limit, and
+  daylight colour. A track that repeats another
+  (Daylight with Sky and rain, say) or one without the airport it needs is flagged on the page. Once
   the phone has fetched the airport's reports, the page names it under the field and says whether it has a
-  TAF (some airports issue only METARs), or that nothing came for that code.
-- **Icons on the ring:** sunrise and sunset, rain or snow starting, events starting, the high and low,
-  flight category changes (with an airport set).
+  TAF (some airports issue only METARs) and runway headings, or that nothing came for that code.
+- **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
+  flight category changes and a crosswind over your limit (with an airport set).
 - **Readability:** bright at rest, hand colour, bolder hands, track guides.
 - **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
 - **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
@@ -88,7 +92,7 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | `WORSE` | a trip's forecast has got worse: buzz, and show More Info |
 | `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset`: the weather line |
 | `TRACK0`…`TRACK3` | the tracks, outside in: spans whose text is the colour at rest and lit, two GColor8 bytes in hex (`E4F8`), maybe then a second pair for a stripe of what's only possible (`C7CBE0F0`; `00` is clear), or `e` for a calendar block, which the watch colours itself |
-| `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low, `CIFR` the flight category changing |
+| `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low, `CIFR` the flight category changing, `N` night landings counting, `X18` the crosswind over the limit |
 | `TEMP` | the temperature, `0\t43°`, then `fetched+3h\t` so an old one disappears |
 | `OPTIONS` | the watch's settings (above) |
 | `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
@@ -98,6 +102,13 @@ Sources:
 - **Calendar:** the Pebble app's `calendar/event` plugin source (Pebble app 2.0, `Pebble.subscribeToSource`,
   `src/pkjs/sources.js`), which pushes changes. It needs the `Calendar` permission, which is optional;
   without it, a calendar track stays empty. Pebble apps older than 2.0 don't have the call.
+- **Runways:** the same API's `/api/data/airport`, once a week (`src/pkjs/runways.js`). The crosswind is on the runway
+  the wind favours, the one most into it (of parallels, the longest), in the gusts if there are any; a variable
+  wind counts as all across. The tower may have another in use. Winds are from true north, and the API gives some
+  runways' true headings and others' magnetic ones, so each is matched to the runway's number (its magnetic
+  heading) with the airport's variation. An airport whose variation it doesn't give shows no crosswind.
+- **Twilight:** worked out for where the weather is (`src/pkjs/sun.js`), to about a minute of the US Naval
+  Observatory's times: civil, the sun less than 6° below the horizon.
 - **Weather:** [Open-Meteo](https://open-meteo.com/en/docs) (no key) for the phone's position (or the last
   one it gave), for the next day, so the ring keeps going a while with the phone away:
   `daily=sunrise,sunset`, `minutely_15=precipitation,snowfall`, `hourly=temperature_2m,wind_speed_10m,
@@ -111,7 +122,7 @@ Sources:
   METARs are hourly), then the TAF's main line (the base forecast, FM and BECMG) until it ends. TEMPO and
   PROB groups are only possible: where one is worse than the main line, its colour runs as a thin stripe
   along the track's inner edge (MVFR blue with a red edge: IFR at times). A BECMG change comes some time in
-  its window, so the worse of before and after stands until the window ends. A METAR over an hour old has
+  its window (to `timeBec`), so the worse of before and after stands until the window ends. A METAR over an hour old has
   dropped off, so the TAF shows. Trips' airports are asked for the same way, by code; the codes known are
   the airports with a TAF (`src/pkjs/airports.js`, written by `tools/airports.py`).
 
@@ -121,7 +132,7 @@ what it had rather than going blank; the tracks start from now whatever time it 
 
 The SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
 coffee under way, a flight in five hours, ground school after it, a windy afternoon, clearing cloud,
-and a TAF of low cloud lifting by evening, under a lower METAR.
+and a TAF of low cloud lifting by evening, under a lower METAR, with a crosswind till it does.
 
 ## Building
 

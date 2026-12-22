@@ -42,7 +42,9 @@ function text(id, name, sub, clean, extra) {
 var KINDS = [['sky', 'Sky and rain', undefined, { covers: ['daylight', 'rain'] }], ['daylight', 'Daylight'],
   ['rain', 'Rain and snow'], ['calendar', 'Calendar'], ['temperature', 'Temperature'], ['wind', 'Wind'],
   ['clouds', 'Cloud cover'], ['uv', 'UV index'], ['air', 'Air quality'],
-  ['taf', 'METAR + TAF', undefined, { requires: ['airport', 'Set the airport below'] }]];
+  ['taf', 'METAR + TAF', undefined, { requires: ['airport', 'Set the airport below'] }],
+  ['crosswind', 'Crosswind', undefined, { requires: ['airport', 'Set the airport below'] }]];
+var LIMITS = [5, 8, 10, 12, 15, 20, 25, 30]; // knots
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
 function trackSetting(i) {
@@ -58,15 +60,20 @@ var SECTIONS = [
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
       { def: 'two', sub: 'More tracks make the dial inside a little smaller' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
-    text('airport', 'Airport', 'For a METAR + TAF track or icons: its ICAO code, such as KPAE', taf.airport,
+    text('airport', 'Airport', 'For the METAR + TAF and crosswind tracks and icons: its ICAO code, such as KPAE', taf.airport,
       { phone: true, placeholder: 'ICAO' }),
+    choice('limit', 'Your crosswind limit', LIMITS.map(function (k) { return [k + '_kt', k + ' kt']; }), { phone: true,
+      def: '15_kt', sub: 'Red from it, yellow from two thirds of it, gusts and all, on the runway the wind favours' }),
     choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
   { title: 'Icons on the ring', settings: [
     toggle('pin_sun', 'Sunrise and sunset', '', true, { phone: true }),
+    toggle('pin_night', 'Night landings count', 'A moon an hour after sunset, when they start to (14 CFR 61.57)', false,
+      { phone: true }),
     toggle('pin_rain', 'Rain or snow starting', '', true, { phone: true }),
     toggle('pin_events', 'Events starting', '', false, { phone: true }),
     toggle('pin_temp', 'High and low', 'Of the hours on the ring', true, { phone: true }),
-    toggle('pin_flight', 'Flight category changes', 'At the airport set above', true, { phone: true })] },
+    toggle('pin_flight', 'Flight category changes', 'At the airport set above', true, { phone: true }),
+    toggle('pin_crosswind', 'Crosswind over your limit', 'How strong it gets, while it is', true, { phone: true })] },
   { title: 'Readability', settings: [
     toggle('bright', 'Bright at rest', 'Full colour and white text all the time: easier to read with the ' +
       'backlight off, but the hands no longer stand out as much'),
