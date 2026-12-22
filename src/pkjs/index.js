@@ -197,11 +197,11 @@ function position(done) {
   }, fallback, { timeout: 15000, maximumAge: 30 * 60 * 1000 });
 }
 
-// The sample day: when the settings ask for it, and always in the SDK emulator (its model is
-// "qemu_platform_…").
+// The sample day: when the settings ask for it, and in the SDK emulator (its model is "qemu_platform_…") until
+// some are saved.
 function sample() {
   var w = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
-  return config.load().sample || !!(w && /^qemu/.test(w.model || ''));
+  return config.load().sample || (!config.saved() && !!(w && /^qemu/.test(w.model || '')));
 }
 
 // What the airport's reports showed, for the settings page: its name, whether it has a TAF, and if its

@@ -27,8 +27,9 @@ static time_t s_alerted; // the start of the last event buzzed for
 
 static void canvas_update(Layer *layer, GContext *ctx) {
   time_t now = time(NULL);
-  FaceState st = { .now = now, .more = s_more_until > now };
-  face_draw(ctx, layer_get_bounds(layer), &st);
+  GRect bounds = layer_get_bounds(layer), open = layer_get_unobstructed_bounds(layer);
+  FaceState st = { .now = now, .more = s_more_until > now, .obstructed = open.size.h < bounds.size.h };
+  face_draw(ctx, bounds, &st);
 }
 
 static void redraw(void) { layer_mark_dirty(s_canvas); }
@@ -139,6 +140,8 @@ static void connection(bool connected) {
   else if (opt(OPT_DISCONNECT)) buzz(vibes_long_pulse);
 }
 
+static void unobstructed_done(void *ctx) { redraw(); }
+
 static void window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   s_canvas = layer_create(layer_get_bounds(root));
@@ -163,6 +166,7 @@ static void init(void) {
   options_load();
   subscribe();
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = connection });
+  unobstructed_area_service_subscribe((UnobstructedAreaHandlers){ .did_change = unobstructed_done }, NULL);
   // The JS side sends everything when it starts (its "ready" event), so the face doesn't ask here.
   s_last_ask = time(NULL);
 }
@@ -171,6 +175,7 @@ static void deinit(void) {
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
   connection_service_unsubscribe();
+  unobstructed_area_service_unsubscribe();
   window_destroy(s_window);
 }
 

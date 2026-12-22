@@ -127,7 +127,7 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   top_line(st, top, sizeof(top), top_box.size.w);
   graphics_context_set_text_color(ctx, text);
   text_in(ctx, top, text_small(), top_box);
-  event(ctx, st, text);
+  if (!st->obstructed) event(ctx, st, text); // else it would be half covered
   if (opt(OPT_TIME) == TIME_DIGITAL) {
     dial_digits(ctx, line_box(TIME_DY, TIME_H), st->now);
     return;

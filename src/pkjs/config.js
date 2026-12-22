@@ -54,69 +54,63 @@ function trackSetting(i) {
 }
 
 var SECTIONS = [
+  { title: 'Time', settings: [
+    choice('time', '', [['analog', 'Hands'], ['digital', 'Digital', 'Big digits, quicker to read']]),
+    choice('hands', 'Colour', [['white', 'White'], ['amber', 'Amber'], ['ice', 'Ice blue']],
+      { sub: 'White is easiest to see with the light off' }),
+    toggle('bold', 'Bolder hands', '', false, { unless: ['time', 'digital'] }),
+    choice('seconds', 'Second hand', [['always', 'Always'], ['more', 'In More Info'], ['off', 'Off']],
+      { unless: ['time', 'digital'], sub: 'Off saves battery' })] },
   { title: 'Ring', settings: [
-    choice('ring', 'Style', [
-      ['full', 'The next 12 hours', 'All the way round, from the hour hand'],
+    choice('ring', '', [
+      ['full', 'The next 12 hours', 'All the way round, from now'],
       ['ahead', 'Look-ahead', 'Only the next 6 hours, tapering as they get further away']]),
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
-      { def: 'two', sub: 'More tracks make the dial inside a little smaller' }),
+      { def: 'two', sub: 'More make the dial inside a little smaller' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
-    text('airport', 'Airport', 'For the METAR + TAF and crosswind tracks and icons: its ICAO code, such as KPAE', taf.airport,
-      { phone: true, placeholder: 'ICAO' }),
-    choice('limit', 'Your crosswind limit', LIMITS.map(function (k) { return [k + '_kt', k + ' kt']; }), { phone: true,
-      def: '15_kt', sub: 'Red from it, yellow from two thirds of it, gusts and all, on the runway the wind favours' }),
+    toggle('guides', 'Track guides', 'A hairline where a track has nothing to show', true),
+    choice('marks', 'Hour marks', [['all', 'Every hour'], ['quarters', '12, 3, 6 and 9'], ['none', 'None']]),
     choice('theme', 'Daylight colour', [['amber', 'Amber'], ['green', 'Green'], ['rose', 'Rose']])] },
   { title: 'Icons on the ring', settings: [
     toggle('pin_sun', 'Sunrise and sunset', '', true, { phone: true }),
-    toggle('pin_night', 'Night landings count', 'A moon an hour after sunset, when they start to (14 CFR 61.57)', false,
-      { phone: true }),
+    toggle('pin_night', 'Night landings count', 'A moon an hour after sunset (14 CFR 61.57)', false, { phone: true }),
     toggle('pin_rain', 'Rain or snow starting', '', true, { phone: true }),
     toggle('pin_events', 'Events starting', '', false, { phone: true }),
     toggle('pin_temp', 'High and low', 'Of the hours on the ring', true, { phone: true }),
-    toggle('pin_flight', 'Flight category changes', 'At the airport set above', true, { phone: true }),
-    toggle('pin_crosswind', 'Crosswind over your limit', 'How strong it gets, while it is', true, { phone: true })] },
-  { title: 'Readability', settings: [
-    toggle('bright', 'Bright at rest', 'Full colour and white text all the time: easier to read with the ' +
-      'backlight off, but the hands no longer stand out as much'),
-    choice('hands', 'Hand colour', [['white', 'White'], ['amber', 'Amber'], ['ice', 'Ice blue']],
-      { sub: 'And the digits\u2019, with a digital time' }),
-    toggle('bold', 'Bolder hands', 'Wider hour and minute hands', false, { unless: ['time', 'digital'] }),
-    toggle('guides', 'Track guides', 'A hairline along each track, so one with nothing to show still shows ' +
-      'where it is', true)] },
-  { title: 'Dial', settings: [
-    choice('time', 'The time', [['analog', 'Hands'], ['digital', 'Digital', 'Big digits in the middle, easier at a ' +
-      'glance; the ring\u2019s pointer still marks now. Redraws once a minute.']]),
-    choice('marks', 'Hour marks', [['all', 'Every hour'], ['quarters', '12, 3, 6 and 9'], ['none', 'None']]),
-    choice('seconds', 'Second hand', [['always', 'Always'], ['more', 'In More Info'], ['off', 'Off']],
-      { unless: ['time', 'digital'], sub: 'Without it the face redraws once a minute, which saves battery' })] },
+    toggle('pin_flight', 'Flight category changes', 'At the airport set below', true, { phone: true }),
+    toggle('pin_crosswind', 'Crosswind over your limit', 'And how strong it gets', true, { phone: true })] },
   { title: 'Text', settings: [
-    choice('top', 'Above the hub', [['day', 'SAT 19'], ['date', '19 DEC'], ['month', 'DEC 19'],
+    choice('top', 'Top line', [['day', 'SAT 19'], ['date', '19 DEC'], ['month', 'DEC 19'],
       ['weather', 'Weather'], ['none', 'Nothing']],
-      { sub: 'Weather is the temperature and the next sunrise or sunset; More Info shows the other' }),
+      { sub: 'Weather is the temperature and the next sunrise or sunset' }),
     choice('event', 'Next event', [['both', '14:12 in 5h 20m'], ['time', '14:12'], ['countdown', 'in 5h 20m'],
-      ['off', 'Hidden']], { sub: 'Within 12 hours, with its title under it' }),
-    toggle('trips', 'Airports in the title', 'KPAE-KBOI is coloured by each airport\u2019s forecast for then, and ' +
-      'More Info spells it out. Only the codes leave the phone.', true, { phone: true })] },
+      ['off', 'Hidden']], { sub: 'Within 12 hours' }),
+    toggle('trips', 'Airports in the title', 'KPAE-KBOI in the colours of their forecasts. Only the codes leave the phone.',
+      true, { phone: true }),
+    toggle('bright', 'Bright at rest', 'Easier to read with the light off, but the time stands out less')] },
   { title: 'More Info', settings: [
-    choice('gesture', 'Gesture', [
-      ['two_flicks', 'Two wrist flicks', 'The first lights the screen as usual; flick again right after'],
+    choice('gesture', '', [
+      ['two_flicks', 'Two wrist flicks', 'The first lights the screen; flick again right after'],
       ['three_flicks', 'Three wrist flicks', 'Once more after the second'],
-      ['off', 'Off', 'The face stays as it is at rest']]),
+      ['off', 'Off']]),
     choice('more_for', 'Lasts', [['1_min', 'A minute'], ['30_s', '30 seconds'], ['2_min', '2 minutes'],
       ['5_min', '5 minutes']])] },
   { title: 'Buzz (never in Quiet Time)', settings: [
     choice('alert', 'Before an event', [['off', 'Off'], ['at_start', 'As it starts'], ['5_min', '5 min before'],
-      ['15_min', '15 min before']], { sub: 'A double buzz' }),
-    toggle('trip_alert', 'When a trip\u2019s forecast gets worse', 'A double buzz, and More Info shows it', false,
-      { phone: true }),
-    toggle('chime', 'On the hour', 'A short buzz'),
-    toggle('disconnect', 'When the phone disconnects', 'A long buzz')] },
-  { title: 'Data', settings: [
-    choice('update', 'Updates', [['30_min', 'Every 30 min'], ['15_min', 'Every 15 min'], ['1_h', 'Hourly'],
-      ['2_h', 'Every 2 hours']], { sub: 'Weather and calendar from the phone; the calendar also updates as it changes' }),
+      ['15_min', '15 min before']]),
+    toggle('trip_alert', 'When a trip\u2019s forecast gets worse', 'And More Info shows it', false, { phone: true }),
+    toggle('chime', 'On the hour', ''),
+    toggle('disconnect', 'When the phone disconnects', '')] },
+  { title: 'Weather', settings: [
+    text('airport', 'Airport', 'ICAO code, such as KPAE', taf.airport, { phone: true, placeholder: 'ICAO' }),
+    choice('limit', 'Your crosswind limit', LIMITS.map(function (k) { return [k + '_kt', k + ' kt']; }), { phone: true,
+      def: '15_kt', sub: 'The crosswind track turns red from it, gusts included' }),
     toggle('fahrenheit', 'Fahrenheit', 'Off for Celsius', true, { phone: true }),
     choice('rain', 'Rain on the ring', [['any', 'Any'], ['steady', 'Steady']],
-      { phone: true, sub: 'Any is 0.1 mm or more in 15 minutes; steady is 0.5 mm' }),
+      { phone: true, sub: 'Steady leaves out drizzle' }),
+    choice('update', 'Updates', [['30_min', 'Every 30 min'], ['15_min', 'Every 15 min'], ['1_h', 'Hourly'],
+      ['2_h', 'Every 2 hours']])] },
+  { title: 'Other', settings: [
     toggle('sample', 'Sample data', 'A made-up day, for screenshots', false, { phone: true })] }
 ];
 
@@ -152,6 +146,9 @@ function load() {
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { s = null; }
   return checked(s);
 }
+
+// Whether settings were ever saved.
+function saved() { return localStorage.getItem(KEY) !== null; }
 
 function save(response) {
   if (!response) return false;
@@ -195,5 +192,5 @@ function pageURL(notes) {
   return page.url(v, sections);
 }
 
-module.exports = { KINDS: KINDS, trackKinds: trackKinds, load: load, save: save, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
+module.exports = { KINDS: KINDS, trackKinds: trackKinds, load: load, save: save, saved: saved, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
   width: width, defaults: function () { return checked(null); } };

@@ -5,8 +5,8 @@
 // order of pkjs/config.js SECTIONS (tests/schedule.test.js checks the fields, their widths and each choice's
 // values against it). A choice's value is its index in the page's list.
 typedef enum {
-  OPT_RING, OPT_TRACKS, OPT_THEME, OPT_BRIGHT, OPT_HANDS, OPT_BOLD, OPT_GUIDES, OPT_TIME, OPT_MARKS, OPT_SECONDS,
-  OPT_TOP, OPT_EVENT, OPT_GESTURE, OPT_MORE_FOR, OPT_ALERT, OPT_CHIME, OPT_DISCONNECT, OPT_UPDATE, OPT_COUNT
+  OPT_TIME, OPT_HANDS, OPT_BOLD, OPT_SECONDS, OPT_RING, OPT_TRACKS, OPT_GUIDES, OPT_MARKS, OPT_THEME,
+  OPT_TOP, OPT_EVENT, OPT_BRIGHT, OPT_GESTURE, OPT_MORE_FOR, OPT_ALERT, OPT_CHIME, OPT_DISCONNECT, OPT_UPDATE, OPT_COUNT
 } OptField;
 
 typedef enum { RING_FULL, RING_AHEAD } Ring;
@@ -23,9 +23,9 @@ typedef enum { MORE_FOR_1_MIN, MORE_FOR_30_S, MORE_FOR_2_MIN, MORE_FOR_5_MIN } M
 typedef enum { ALERT_OFF, ALERT_AT_START, ALERT_5_MIN, ALERT_15_MIN } Alert;
 typedef enum { UPDATE_30_MIN, UPDATE_15_MIN, UPDATE_1_H, UPDATE_2_H } Update;
 
-// Every setting at its default (config.js; the test checks this too): two tracks (TRACKS_TWO in OPT_TRACKS,
-// after OPT_RING's bit) and track guides on (OPT_GUIDES, after the 8 bits from OPT_RING to OPT_BOLD).
-#define OPT_DEFAULT (1 << 1 | 1 << 9)
+// Every setting at its default (config.js; the test checks this too): two tracks (TRACKS_TWO in OPT_TRACKS, after
+// the 7 bits from OPT_TIME to OPT_RING) and track guides on (OPT_GUIDES, the bit after it).
+#define OPT_DEFAULT (1 << 7 | 1 << 9)
 
 // Loads the saved settings (or the defaults).
 void options_load(void);

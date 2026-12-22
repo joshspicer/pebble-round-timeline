@@ -1,35 +1,9 @@
-// The settings page the Pebble app opens for the face: a data: URL, so nothing is hosted. It's drawn from
-// config.js SECTIONS: a switch is a checkbox, a text setting a field, a choice whose options have notes is a
-// list to tick, any other choice a menu, which warns when it repeats another of its group or needs a setting
-// that's empty (config.js `group`, `covers`, `requires`). Save returns every value through pebblejs://close#<json> (config.js save). The page sets
-// every colour itself, following the phone's light or dark mode, because the Pebble app shows it on its own
-// background (sometimes dark). A text setting can carry a note from the phone about the value it last used
-// (`note`: { value, text, warn }), shown under it until the value changes.
-
-var STYLE = [
-  ':root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fg:#111;--muted:#6e6e73;--line:#d1d1d6;',
-  '--accent:#0a84ff}',
-  '@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f2;--muted:#98989f;',
-  '--line:#38383a}}',
-  '*{box-sizing:border-box}body{margin:0;font:16px -apple-system,system-ui,sans-serif;background:var(--bg);',
-  'color:var(--fg);padding:16px 16px 96px}h1{font-size:22px;margin:4px 0 16px}',
-  'h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);',
-  'margin:24px 4px 8px}',
-  '.group{background:var(--card);border-radius:12px;overflow:hidden}',
-  '.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line);',
-  'cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;',
-  'font:inherit;text-align:left}.group>.row:first-child{border-top:0}',
-  '.row .text{flex:1;min-width:0}.row .sub{color:var(--muted);font-size:13px;margin-top:2px}',
-  '.check{width:18px;color:var(--accent);font-weight:700}.label{padding:12px 14px 4px;font-weight:600}',
-  'select{font:inherit;color:var(--accent);background:none;border:0;max-width:55%;text-align:right}',
-  '.warn{color:#ff9f0a;font-size:13px;margin-top:2px}.note{color:#30d158;font-size:13px;margin-top:2px}',
-  'input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}',
-  'input[type=text]{font:inherit;color:var(--accent);background:none;border:0;width:6em;text-align:right;',
-  'text-transform:uppercase}',
-  '.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));',
-  'background:var(--bg)}#save{width:100%;font:600 17px -apple-system,sans-serif;padding:14px;border:0;',
-  'border-radius:12px;background:var(--accent);color:#fff}'
-].join('');
+// The settings page the Pebble app opens for the face. It's drawn from config.js SECTIONS: a switch is a
+// checkbox, a text setting a field, a choice whose options have notes is a list to tick, any other choice a menu,
+// which warns when it repeats another of its group or needs a setting that's empty (config.js `group`, `covers`,
+// `requires`). Save returns every value (settings_shell.js). A text setting can carry a note from the phone about
+// the value it last used (`note`: { value, text, warn }), shown under it until the value changes.
+var shell = require('./settings_shell');
 
 // Runs in the page: draws SECTIONS with the saved values and returns them on Save.
 function pageScript(SECTIONS, S) {
@@ -58,7 +32,7 @@ function pageScript(SECTIONS, S) {
         rows.appendChild(row);
       });
     }
-    group.appendChild(el('div', 'label', s.name));
+    if (s.name) group.appendChild(el('div', 'label', s.name));
     group.appendChild(rows);
     draw();
   }
@@ -155,23 +129,12 @@ function pageScript(SECTIONS, S) {
   root.addEventListener('input', warnings);
   shown();
   document.getElementById('save').onclick = function () {
-    location.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(v));
+    finish(v);
   };
 }
 
-// JSON safe inside a <script>: no "</script>" can end it early.
-function json(v) { return JSON.stringify(v).replace(/</g, '\\u003c'); }
-
-function html(settings, sections) {
-  return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
-    '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
-    '<meta name="color-scheme" content="light dark"><title>Round Timeline</title><style>' + STYLE +
-    '</style></head><body><h1>Round Timeline</h1><div id="settings"></div>' +
-    '<div class="bar"><button id="save">Save</button></div>' +
-    '<script>(' + pageScript.toString() + ')(' + json(sections) + ',' + json(settings) + ');' +
-    '</script></body></html>';
+function url(settings, sections) {
+  return shell.url('Round Timeline', '', '<div id="settings"></div>', pageScript, [sections, settings]);
 }
 
-function url(settings, sections) { return 'data:text/html;charset=utf-8,' + encodeURIComponent(html(settings, sections)); }
-
-module.exports = { url: url, html: html };
+module.exports = { url: url };

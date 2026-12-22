@@ -45,7 +45,7 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   same letter as your airport's, since many are words too (SAVE, HEAT). Titles are read on the phone; only
   the codes are looked up. It's a glance at the weather, not a briefing.
 - **The middle** has the date above the hub and the next event below it: "14:12 in 5h 20m" over its title
-  (today), or "SUN 09:30" (later), within 12 hours.
+  (today), or "SUN 09:30" (later), within 12 hours. The event gives way when the system's timeline peek covers it.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
 - **Or big digits** (`src/c/digits.c`) between the date and the next event, in the hands' colour and the largest
@@ -58,23 +58,25 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 
 ## Settings
 
-The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`:
+The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIONS` in `src/pkjs/config.js`. Its
+look and its Save are `settings_shell.js`, the same file as in
+[Pilot Briefing GMT](https://github.com/joshspicer/pebble-round-pilot-gmt); a setting both faces have reads the same.
 
+- **Time:** hands or digits, their colour, bolder hands, and the second hand (always, in More Info, off).
 - **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
-  each shows, the airport for the METAR + TAF and crosswind tracks, your crosswind limit, and
-  daylight colour. A track that repeats another
-  (Daylight with Sky and rain, say) or one without the airport it needs is flagged on the page. Once
-  the phone has fetched the airport's reports, the page names it under the field and says whether it has a
-  TAF (some airports issue only METARs) and runway headings, or that nothing came for that code.
+  each shows, track guides, hour marks (every hour, quarters, none) and daylight colour. A track that repeats another
+  (Daylight with Sky and rain, say) or one without the airport it needs is flagged on the page.
 - **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
   flight category changes and a crosswind over your limit (with an airport set).
-- **Readability:** bright at rest, hand colour, bolder hands, track guides.
-- **Dial:** the time as hands or digits, hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
-- **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
-  either alone, or hidden), and whether airports in its title show their forecast.
+- **Text:** the top line (the date's format, the weather, or nothing), the next event's line (time and countdown,
+  either alone, or hidden), whether airports in its title show their forecast, and bright at rest.
 - **More Info:** two flicks, three or off, and how long it lasts.
 - **Buzz:** before an event, when a trip's forecast gets worse, on the hour, when the phone disconnects. None of them in Quiet Time.
-- **Data:** how often the watch asks for updates, Fahrenheit, how much rain shows, and sample data.
+- **Weather:** the airport for the METAR + TAF and crosswind tracks, your crosswind limit, Fahrenheit, how much rain
+  shows, and how often the watch asks for updates. Once the phone has fetched the airport's reports, the page names
+  it under the field and says whether it has a TAF (some airports issue only METARs) and runway headings, or that
+  nothing came for that code.
+- **Other:** sample data. The SDK emulator shows it until settings are saved.
 
 The watch's settings travel as `OPTIONS`, one number holding a field for each, in the table's order;
 `src/c/options.h` lists the same fields and choices, and `npm test` checks the two match. Adding a setting
@@ -132,7 +134,7 @@ All of them are asked for at once. When one doesn't answer (no signal, a server 
 from the same address stands in for up to a day (kept in the phone's localStorage), so the ring keeps
 what it had rather than going blank; the tracks start from now whatever time it came.
 
-The SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
+Until settings are saved, the SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
 coffee under way, a flight in five hours, ground school after it, a windy afternoon, clearing cloud,
 and a TAF of low cloud lifting by evening, under a lower METAR, with a crosswind till it does.
 
