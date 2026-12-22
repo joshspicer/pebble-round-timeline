@@ -134,7 +134,7 @@ function pageScript(SECTIONS, S) {
 }
 
 function url(settings, sections) {
-  return shell.url('Round Timeline', '', '<div id="settings"></div>', pageScript, [sections, settings]);
+  return shell.url('Round Timeline', '', '<div id="settings"></div>', [pageScript], [sections, settings]);
 }
 
 module.exports = { url: url };
