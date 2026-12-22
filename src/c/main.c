@@ -11,7 +11,7 @@
 // applib/touch_service.c: "Touch is reserved for watchapps"), so More Info is two or three wrist flicks, as
 // the settings pick (AccelerometerService, accel_tap_service_subscribe): the OS keeps the first to light the
 // screen, and the rest soon after bring More Info up for a while (and ask the phone for fresh data).
-// The buzzes (an event coming up, the hour, the phone going) never come in Quiet Time.
+// The buzzes (an event coming up, a trip's forecast getting worse, the hour, the phone going) never come in Quiet Time.
 
 #define ASK_MIN_GAP 60        // More Info asks at most once a minute
 #define SECOND_FLICK_MS 1500  // the second flick comes this soon after the one that lit the screen
@@ -77,18 +77,24 @@ static void tick(struct tm *t, TimeUnits changed) {
 
 static void more_done(void *ctx) { s_more_timer = NULL; tick_unit(); redraw(); }
 
-static void toggle_more(void) {
-  time_t now = time(NULL);
-  if (s_more_until > now) {
-    s_more_until = 0; // the gesture again turns it off
-  } else {
-    s_more_until = now + opt_more_seconds();
-    if (s_more_timer) app_timer_cancel(s_more_timer);
-    s_more_timer = app_timer_register(opt_more_seconds() * 1000 + 100, more_done, NULL);
-    if (now - s_last_ask >= ASK_MIN_GAP) ask_phone();
-  }
+static void show_more(void) {
+  s_more_until = time(NULL) + opt_more_seconds();
+  if (s_more_timer) app_timer_cancel(s_more_timer);
+  s_more_timer = app_timer_register(opt_more_seconds() * 1000 + 100, more_done, NULL);
   tick_unit();
   redraw();
+}
+
+static void toggle_more(void) {
+  time_t now = time(NULL);
+  if (s_more_until > now) { // the gesture again turns it off
+    s_more_until = 0;
+    tick_unit();
+    redraw();
+    return;
+  }
+  show_more();
+  if (now - s_last_ask >= ASK_MIN_GAP) ask_phone();
 }
 
 static Gesture gesture(void) { return opt(OPT_GESTURE); }
@@ -122,6 +128,10 @@ static void inbox(DictionaryIterator *iter, void *ctx) {
   bool changed = bits && options_set(bits->value->int32);
   if (changed) subscribe();
   if (data_receive(iter) || changed) redraw();
+  if (dict_find(iter, MESSAGE_KEY_WORSE) && !quiet_time_is_active()) { // a trip's forecast got worse
+    vibes_double_pulse();
+    show_more();
+  }
 }
 
 static void connection(bool connected) {

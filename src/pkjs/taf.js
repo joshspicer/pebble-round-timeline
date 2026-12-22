@@ -120,4 +120,4 @@ function airport(id) {
   return /^[A-Z0-9]{4}$/.test(s) ? s : '';
 }
 
-module.exports = { timeline: timeline, observed: observed, periods: periods, category: category, airport: airport };
+module.exports = { timeline: timeline, worse: worse, observed: observed, periods: periods, category: category, airport: airport };

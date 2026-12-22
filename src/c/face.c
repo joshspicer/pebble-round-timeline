@@ -5,13 +5,15 @@
 #include "pins.h"
 #include "ring.h"
 #include "text.h"
+#include "trip.h"
 #include <string.h>
 
 // The face on a 260 × 260 round screen (gabbro, developer.repebble.com/guides/tools-and-resources/
 // hardware-information): the timeline ring at the edge (ring.c), the dial inside it, the date above the hub
 // and the next event below it, all inside the ring, each as the settings say (options.h). More Info brings
 // everything up to full brightness, puts the temperature and the next sunrise or sunset in the date's place
-// (or the date, if that's what's there at rest), and names the event after the next one.
+// (or the date, if that's what's there at rest), and names the event after the next one, or for a trip its
+// airports' forecasts (trip.c).
 // The lines sit where they do for two tracks and move in with the ring as tracks are added, each as wide
 // as fits inside the hour marks at its height.
 _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is for Pebble Round 2 (gabbro)");
@@ -48,7 +50,11 @@ static void upcase(char *s) { for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 
 // "15:28 in 5h 20m", "15:28" or "in 5h 20m" today, "SAT 09:30" later; the title under it, cut to fit ("…").
 static void event(GContext *ctx, const FaceState *st, GColor color) {
   Event e;
-  if (opt(OPT_EVENT) == EVENT_OFF || !data_event(st->now, st->more ? 1 : 0, &e)) return;
+  if (opt(OPT_EVENT) == EVENT_OFF || !data_event(st->now, 0, &e)) return;
+  GRect when_box = line_box(WHEN_DY, WHEN_H), title_box = line_box(TITLE_DY, TITLE_H);
+  int airports = st->more ? trip_forecast(ctx, &e, (GRect[]){ when_box, title_box }, color) : 0;
+  if (airports > 1) return; // both rows are taken
+  if (st->more && !airports) data_event(st->now, 1, &e);
   char when[32], clock[8];
   text_clock(e.start, clock, sizeof(clock));
   struct tm now = *localtime(&st->now), day = *localtime(&e.start);
@@ -65,12 +71,10 @@ static void event(GContext *ctx, const FaceState *st, GColor color) {
     upcase(when);
     strncat(when, clock, sizeof(when) - strlen(when) - 1);
   }
-  GRect when_box = line_box(WHEN_DY, WHEN_H), title_box = line_box(TITLE_DY, TITLE_H);
   text_ellipsize(when, text_small(), when_box.size.w);
-  text_ellipsize(e.title, text_title(), title_box.size.w);
   graphics_context_set_text_color(ctx, color);
   text_in(ctx, when, text_small(), when_box);
-  text_in(ctx, e.title, text_title(), title_box);
+  if (!airports) trip_title(ctx, &e, title_box, color);
 }
 
 // The weather line: "43° · SUNSET 16:19" ("43° · SET 16:19" if that won't fit in `room`), either part

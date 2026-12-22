@@ -33,13 +33,21 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   would read as now.
 - **Now** is where the hour hand points, marked by a pointer at the ring's inner edge and a black notch
   through every track, where the 12 hours start and end.
+- **Trips** (`src/pkjs/trips.js`, `src/c/trip.c`): an event whose title names airports ("Fly KPAE-KBOI",
+  "SEA to BOI") has each code in the colour of its forecast flight category for then: where it leaves from,
+  around the start; where it ends up, around the end. It's the worst from an hour before to an hour after
+  (the window of 14 CFR 91.169(b)(2)). A line under a code is a worse category that's possible (TEMPO, PROB).
+  More Info says it in words: "KPAE MVFR, maybe IFR". A code the forecast doesn't reach stays plain. It can
+  buzz when a trip's forecast gets worse. A code counts in a route, or on its own when it starts with the
+  same letter as your airport's, since many are words too (SAVE, HEAT). Titles are read on the phone; only
+  the codes are looked up. It's a glance at the weather, not a briefing.
 - **The middle** has the date above the hub and the next event below it: "14:12 in 5h 20m" over its title
   (today), or "SUN 09:30" (later), within 12 hours.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
   to full brightness, the top line shows the temperature and the next sunrise or sunset, the face names the
-  event after next, and the phone is asked for fresh data. It lasts a minute, or until the gesture again.
+  event after next (or for a trip, its airports' forecasts), and the phone is asked for fresh data. It lasts a minute, or until the gesture again.
   Watchfaces get no buttons (pebble.h) and no touch (PebbleOS `applib/touch_service.c`), so flicks are the
   gesture (`accel_tap_service_subscribe`).
 
@@ -57,9 +65,9 @@ The settings page (`src/pkjs/settings_page.js`) is drawn from one table, `SECTIO
 - **Readability:** bright at rest, hand colour, bolder hands, track guides.
 - **Dial:** hour marks (every hour, quarters, none), and the second hand (always, in More Info, off).
 - **Text:** the date's format (or the weather, or nothing), and the next event's line (time and countdown,
-  either alone, or hidden).
+  either alone, or hidden), and whether airports in its title show their forecast.
 - **More Info:** two flicks, three or off, and how long it lasts.
-- **Buzz:** before an event, on the hour, when the phone disconnects. None of them in Quiet Time.
+- **Buzz:** before an event, when a trip's forecast gets worse, on the hour, when the phone disconnects. None of them in Quiet Time.
 - **Data:** how often the watch asks for updates, Fahrenheit, how much rain shows, and sample data.
 
 The watch's settings travel as `OPTIONS`, one number holding a field for each, in the table's order;
@@ -76,6 +84,8 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | Key | Content |
 |---|---|
 | `EVENTS` | events still to start, `start\ttitle`, soonest first: the middle's next event |
+| `TRIPS` | the forecasts for events that name airports, at the event's start: `KPAE:MVFR/IFR KBOI:VFR` (MVFR, maybe IFR), nothing after the colon for none |
+| `WORSE` | a trip's forecast has got worse: buzz, and show More Info |
 | `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset`: the weather line |
 | `TRACK0`…`TRACK3` | the tracks, outside in: spans whose text is the colour at rest and lit, two GColor8 bytes in hex (`E4F8`), maybe then a second pair for a stripe of what's only possible (`C7CBE0F0`; `00` is clear), or `e` for a calendar block, which the watch colours itself |
 | `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low, `CIFR` the flight category changing |
@@ -100,15 +110,17 @@ Sources:
   (`src/pkjs/taf.js`). The track is the METAR's category for an hour from its observation (routine
   METARs are hourly), then the TAF's main line (the base forecast, FM and BECMG) until it ends. TEMPO and
   PROB groups are only possible: where one is worse than the main line, its colour runs as a thin stripe
-  along the track's inner edge (MVFR blue with a red edge: IFR at times). A BECMG change comes some time in its window, so the worse of before and after
-  stands until the window ends. A METAR over an hour old has dropped off, so the TAF shows.
+  along the track's inner edge (MVFR blue with a red edge: IFR at times). A BECMG change comes some time in
+  its window, so the worse of before and after stands until the window ends. A METAR over an hour old has
+  dropped off, so the TAF shows. Trips' airports are asked for the same way, by code; the codes known are
+  the airports with a TAF (`src/pkjs/airports.js`, written by `tools/airports.py`).
 
 All of them are asked for at once. When one doesn't answer (no signal, a server down), the last answer
 from the same address stands in for up to a day (kept in the phone's localStorage), so the ring keeps
 what it had rather than going blank; the tracks start from now whatever time it came.
 
 The SDK emulator shows a sample day (`src/pkjs/demo.js`), through the same tracks and icons: rain now, a
-coffee under way, a flight this afternoon, ground school this evening, a windy afternoon, clearing cloud,
+coffee under way, a flight in five hours, ground school after it, a windy afternoon, clearing cloud,
 and a TAF of low cloud lifting by evening, under a lower METAR.
 
 ## Building
@@ -117,7 +129,7 @@ and a TAF of low cloud lifting by evening, under a lower METAR.
 export PATH=$HOME/.local/bin:$PATH   # pebble-tool 5.5, SDK 4.44
 pebble build
 pebble install --emulator gabbro
-npm test                             # the phone-side schedules
+npm test                             # the phone side
 ```
 
 ## Install, releases and the appstore

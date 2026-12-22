@@ -40,7 +40,7 @@ jobs:
           node-version: 22
 
       - name: Test the phone-side logic
-        run: node tests/schedule.test.js
+        run: npm test
 
       - id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"

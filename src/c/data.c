@@ -6,6 +6,7 @@
 static uint32_t slot_key(Slot s) {
   switch (s) {
     case SLOT_EVENTS: return MESSAGE_KEY_EVENTS;
+    case SLOT_TRIPS: return MESSAGE_KEY_TRIPS;
     case SLOT_SUN: return MESSAGE_KEY_SUN;
     case SLOT_TEMP: return MESSAGE_KEY_TEMP;
     case SLOT_PINS: return MESSAGE_KEY_PINS;
@@ -160,3 +161,35 @@ bool data_event(time_t now, int skip, Event *out) {
   return true;
 }
 
+typedef struct { time_t start; char text[64]; bool found; } TripCtx;
+
+static bool trip_line(time_t at, const char *text, size_t len, void *ctx) {
+  TripCtx *c = ctx;
+  if (at != c->start) return at < c->start;
+  size_t n = len < sizeof(c->text) - 1 ? len : sizeof(c->text) - 1;
+  memcpy(c->text, text, n);
+  c->text[n] = '\0';
+  c->found = true;
+  return false;
+}
+
+// Copies up to any of `ends` into `out`; returns where it stopped.
+static const char *word(const char *s, const char *ends, char *out, size_t size) {
+  size_t len = strcspn(s, ends), n = len < size - 1 ? len : size - 1;
+  memcpy(out, s, n);
+  out[n] = '\0';
+  return s + len;
+}
+
+bool data_leg(time_t start, int i, Leg *out) {
+  TripCtx c = { .start = start };
+  each_line(s_slots[SLOT_TRIPS], trip_line, &c);
+  const char *s = c.text;
+  for (; i > 0 && s; i--) if ((s = strchr(s, ' '))) s++;
+  if (!c.found || !s || !*s) return false;
+  *out = (Leg){ .code = "" };
+  s = word(s, ": ", out->code, sizeof(out->code)); // "KBOI:MVFR/IFR"
+  if (*s == ':') s = word(s + 1, "/ ", out->category, sizeof(out->category));
+  if (*s == '/') word(s + 1, " ", out->possible, sizeof(out->possible));
+  return true;
+}

@@ -83,7 +83,9 @@ var SECTIONS = [
       ['weather', 'Weather'], ['none', 'Nothing']],
       { sub: 'Weather is the temperature and the next sunrise or sunset; More Info shows the other' }),
     choice('event', 'Next event', [['both', '14:12 in 5h 20m'], ['time', '14:12'], ['countdown', 'in 5h 20m'],
-      ['off', 'Hidden']], { sub: 'Within 12 hours, with its title under it' })] },
+      ['off', 'Hidden']], { sub: 'Within 12 hours, with its title under it' }),
+    toggle('trips', 'Airports in the title', 'KPAE-KBOI is coloured by each airport\u2019s forecast for then, and ' +
+      'More Info spells it out. Only the codes leave the phone.', true, { phone: true })] },
   { title: 'More Info', settings: [
     choice('gesture', 'Gesture', [
       ['two_flicks', 'Two wrist flicks', 'The first lights the screen as usual; flick again right after'],
@@ -94,6 +96,8 @@ var SECTIONS = [
   { title: 'Buzz (never in Quiet Time)', settings: [
     choice('alert', 'Before an event', [['off', 'Off'], ['at_start', 'As it starts'], ['5_min', '5 min before'],
       ['15_min', '15 min before']], { sub: 'A double buzz' }),
+    toggle('trip_alert', 'When a trip\u2019s forecast gets worse', 'A double buzz, and More Info shows it', false,
+      { phone: true }),
     toggle('chime', 'On the hour', 'A short buzz'),
     toggle('disconnect', 'When the phone disconnects', 'A long buzz')] },
   { title: 'Data', settings: [

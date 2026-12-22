@@ -11,11 +11,13 @@ var pins = require('./pins');
 var demo = require('./demo');
 var config = require('./config');
 var taf = require('./taf');
+var trips = require('./trips');
 
 var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
 var RAIN_MM = { any: 0.1, steady: 0.5 }; // config.js "rain": mm in 15 minutes that count
 var POSITION = 'position'; // localStorage: the last position the phone gave, for when it won't
+var TRIPS = 'trips';      // localStorage: the trips' last categories, to tell when one gets worse
 var NOTES = 'notes';      // localStorage: notes for the settings page (config.pageURL)
 var KEPT_FOR = 24 * 3600;  // a kept answer stands in this long (tracks.js SPAN: what's past is cut off)
 
@@ -25,7 +27,8 @@ function get(url, done) {
   var x = new XMLHttpRequest();
   x.open('GET', url, true);
   x.timeout = 20000;
-  x.onload = function () { done(x.status === 200 ? x.responseText : null); };
+  // 204 is aviationweather.gov's "none": no METAR from there.
+  x.onload = function () { done(x.status === 200 ? x.responseText : x.status === 204 ? '[]' : null); };
   x.onerror = x.ontimeout = function () { done(null); };
   x.send();
 }
@@ -33,6 +36,9 @@ function get(url, done) {
 function parse(text) {
   try { return text ? JSON.parse(text) : null; } catch (e) { return null; }
 }
+
+// An object kept in localStorage; {} for none.
+function stored(name) { return parse(localStorage.getItem(name)) || {}; }
 
 // `url`'s answer, kept in localStorage under `name`; when one doesn't come (no signal, a server down) the
 // last kept for the same URL stands in for a day, so the ring keeps what it had rather than going blank.
@@ -71,9 +77,19 @@ function airURL(lat, lon) {
   return 'https://air-quality-api.open-meteo.com/v1/air-quality?' + where(lat, lon) + '&hourly=us_aqi&forecast_days=2';
 }
 
-// The airport's latest METAR or TAF (aviationweather.gov Data API, `kind` metar or taf; JSON, a list with
-// one entry per report).
-function reportURL(kind, id) { return 'https://aviationweather.gov/api/data/' + kind + '?ids=' + id + '&format=json'; }
+// The latest METARs or TAFs (aviationweather.gov Data API, `kind` metar or taf; JSON, a list with one entry
+// per report) of some airports, by ICAO code.
+function reportURL(kind, ids) { return 'https://aviationweather.gov/api/data/' + kind + '?ids=' + ids + '&format=json'; }
+
+// Those lists as each airport's periods: { KBOI: taf.timeline(...) }.
+function timelines(ids, metars, tafs) {
+  var out = {};
+  ids.forEach(function (id) {
+    var of = function (list) { return (list || []).filter(function (r) { return r.icaoId === id; })[0]; };
+    out[id] = taf.timeline(of(metars), of(tafs));
+  });
+  return out;
+}
 
 // The answers (Open-Meteo's weather and air; the airport's METAR and TAF lists, as `airport`) as the
 // context tracks.js and pins.js take.
@@ -111,34 +127,51 @@ function context(now, w, a, airport) {
 // (src/c/pins.c BEHIND).
 var PIN_HOURS = { full: 11, ahead: 6 };
 
-// The whole message for a day: events, sun, temperature, every track and the icons.
+// The trips in a day's events, with their forecasts.
+function planned(events, s, now) { return s.trips ? trips.list(events, s.airport, now) : []; }
+function plans(ctx, s) { return trips.forecasts(planned(ctx.events, s, ctx.now), ctx.reports || {}, ctx.now); }
+
+// The whole message for a day: events, trips, sun, temperature, every track and the icons.
 function build(ctx, s) {
   ctx.theme = s.theme;
   ctx.rainMin = RAIN_MM[s.rain];
   var msg = {
     EVENTS: schedule.encode((ctx.events || []).filter(function (e) { return e[0] > ctx.now; })),
+    TRIPS: schedule.encode(trips.lines(plans(ctx, s))),
     SUN: schedule.encode(ctx.sun),
     TEMP: ctx.current === undefined ? '' :
       schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
     PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
-      flight: s.pin_flight,
-      fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
+      flight: s.pin_flight, fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
   };
   config.trackKinds(s).forEach(function (k, i) { msg['TRACK' + i] = k ? schedule.encode(tracks.track(k, ctx)) : ''; });
   return msg;
 }
 
 // `only` sends just the keys msg has (the watch keeps each key on its own); otherwise every key, so a
-// cleared schedule clears what the watch stored.
-function send(msg, only) {
-  var out = {}, keys = ['EVENTS', 'SUN', 'TEMP', 'PINS'];
+// cleared schedule clears what the watch stored. `sent` runs once the watch has it.
+function send(msg, only, sent) {
+  var out = {}, keys = ['EVENTS', 'TRIPS', 'SUN', 'TEMP', 'PINS'];
   for (var i = 0; i < TRACKS; i++) keys.push('TRACK' + i);
   keys.forEach(function (k) {
     if (!only || msg[k] !== undefined) out[k] = msg[k] === undefined || msg[k] === null ? '' : msg[k];
   });
+  if (msg.WORSE) out.WORSE = 1;
   out.OPTIONS = config.options(config.load());
-  Pebble.sendAppMessage(out, function () { console.log('Round Timeline: sent'); },
+  Pebble.sendAppMessage(out, function () { console.log('Round Timeline: sent'); if (sent) sent(); },
     function (e) { console.log('Round Timeline: send failed ' + JSON.stringify(e)); });
+}
+
+// Sends the last day gathered, with the calendar as it is now, and WORSE (a buzz) if a trip's forecast has
+// got worse since the watch last heard. A trip whose airports weren't asked about yet starts a refresh.
+function deliver(s) {
+  last.now = Date.now() / 1000;
+  last.events = sources.list();
+  var before = stored(TRIPS), after = trips.categories(plans(last, s), before), msg = build(last, s);
+  if (s.trip_alert && trips.worsened(before, after)) msg.WORSE = 1;
+  send(msg, false, function () { localStorage.setItem(TRIPS, JSON.stringify(after)); });
+  var asked = Object.keys(last.reports);
+  if (trips.ids(planned(last.events, s, last.now)).some(function (id) { return asked.indexOf(id) < 0; })) refresh();
 }
 
 // The phone's position; if it won't give one, the last it gave.
@@ -165,16 +198,13 @@ function sample() {
 function found(metar, tafs) {
   if (!metar.length) return { text: 'No reports from here', warn: true };
   var name = metar[0].name || metar[0].icaoId;
-  return tafs && tafs.length ? { text: name + ' · METAR and TAF' } : { text: name + ' · METAR only, no TAF', warn: true };
-}
-
-function notes() {
-  try { return JSON.parse(localStorage.getItem(NOTES)) || {}; } catch (e) { return {}; }
+  if (!tafs) return { text: name }; // the TAF didn't come this time: nothing to say about it
+  return tafs.length ? { text: name + ' · METAR and TAF' } : { text: name + ' · METAR only, no TAF', warn: true };
 }
 
 // Keeps a note for the settings page on setting `id` at `value`.
 function note(id, value, n) {
-  var all = notes();
+  var all = stored(NOTES);
   n.value = value;
   all[id] = n;
   localStorage.setItem(NOTES, JSON.stringify(all));
@@ -184,18 +214,22 @@ function note(id, value, n) {
 function refresh() {
   var s = config.load(), kinds = config.trackKinds(s);
   if (sample()) { send(build(demo.context(Date.now() / 1000), s)); return; }
-  var got = {}, waiting = 1;
+  var got = {}, waiting = 1, away = trips.ids(planned(sources.list(), s, Date.now() / 1000));
   var settle = function () {
     if (--waiting) return;
     if (got.metar) note('airport', s.airport, found(got.metar, got.taf));
     last = context(Date.now() / 1000, got.weather, got.air, { metar: got.metar, taf: got.taf });
-    last.events = sources.list();
-    send(build(last, s));
+    last.reports = timelines(away, got.tripMetars, got.tripTafs);
+    deliver(s);
   };
   var ask = function (name, url) { waiting++; answer(name, url, function (b) { got[name] = b; settle(); }); };
   if (s.airport && (kinds.indexOf('taf') >= 0 || s.pin_flight)) {
     ask('metar', reportURL('metar', s.airport));
     ask('taf', reportURL('taf', s.airport));
+  }
+  if (away.length) {
+    ask('tripMetars', reportURL('metar', away.join(',')));
+    ask('tripTafs', reportURL('taf', away.join(',')));
   }
   waiting++;
   position(function (lat, lon) {
@@ -213,12 +247,7 @@ function refresh() {
 function sourceChanged() {
   if (sample()) return;
   var s = config.load(), now = Date.now() / 1000;
-  if (last) {
-    last.now = now;
-    last.events = sources.list();
-    send(build(last, s));
-    return;
-  }
+  if (last) { deliver(s); return; }
   var msg = { EVENTS: sources.eventsText(now) };
   config.trackKinds(s).forEach(function (k, i) {
     if (k === 'calendar') msg['TRACK' + i] = schedule.encode(schedule.busy(sources.list() || []));
@@ -231,5 +260,5 @@ Pebble.addEventListener('ready', function () {
   refresh();
 });
 Pebble.addEventListener('appmessage', function (e) { if (e.payload && e.payload.REFRESH) refresh(); });
-Pebble.addEventListener('showConfiguration', function () { Pebble.openURL(config.pageURL(notes())); });
+Pebble.addEventListener('showConfiguration', function () { Pebble.openURL(config.pageURL(stored(NOTES))); });
 Pebble.addEventListener('webviewclosed', function (e) { if (config.save(e && e.response)) refresh(); });

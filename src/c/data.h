@@ -5,7 +5,7 @@
 
 // One slot per message key (data.c slot_key): the tracks are TRACK0..TRACK3, outside in.
 #define TRACKS 4
-typedef enum { SLOT_EVENTS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
+typedef enum { SLOT_EVENTS, SLOT_TRIPS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
 
 // PERSIST_STRING_MAX_LENGTH is 256 (pebble.h), so every value fits one persist key; the phone keeps
 // each message value under that (pkjs/schedule.js `encode`).
@@ -23,6 +23,11 @@ void data_pill(Slot slot, time_t now, char *out, size_t size);
 // The next calendar event within EVENT_AHEAD, or (skip 1) the one after if it's within it too.
 #define EVENT_AHEAD (12 * 3600)
 bool data_event(time_t now, int skip, Event *out);
+
+// An airport of the event starting at `start` (TRIPS, pkjs/trips.js), `i` counting from 0: its code as the
+// title has it, and its forecast flight category ("" for none) and the worse one that's possible ("" for none).
+typedef struct { char code[5], category[5], possible[5]; } Leg;
+bool data_leg(time_t start, int i, Leg *out);
 
 // A schedule's lines as spans, each lasting until the next line, clipped to from..to; lines with no text
 // (gaps) are left out. Returns how many went into `out`.

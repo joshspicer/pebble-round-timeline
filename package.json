@@ -1,14 +1,14 @@
 {
   "name": "pebble-round-timeline",
   "author": "Josh Spicer",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "keywords": [
     "pebble-app"
   ],
   "private": true,
   "dependencies": {},
   "scripts": {
-    "test": "node tests/schedule.test.js"
+    "test": "node tests/schedule.test.js && node tests/trips.test.js"
   },
   "pebble": {
     "displayName": "Round Timeline",
@@ -35,7 +35,9 @@
       "TRACK3",
       "PINS",
       "OPTIONS",
-      "REFRESH"
+      "REFRESH",
+      "TRIPS",
+      "WORSE"
     ],
     "resources": {
       "media": []
@@ -55,7 +57,7 @@
             "aviationweather.gov"
           ]
         },
-        "reason": "To get the weather and air quality for the next day, and an airport's METAR and TAF if a track shows them",
+        "reason": "To get the weather and air quality for the next day, and the METAR and TAF of your airport and of those in your events' titles",
         "required": true
       },
       {

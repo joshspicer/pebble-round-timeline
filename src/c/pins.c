@@ -1,8 +1,8 @@
 #include "pins.h"
 #include "data.h"
 #include "ring.h"
+#include "trip.h"
 #include <stdio.h>
-#include <string.h>
 
 // The icons the phone sends (PINS, pkjs/pins.js has the codes), each drawn just inside the ring where the
 // hour hand will point when it happens, on a black disc that clears the hour marks under it:
@@ -88,14 +88,6 @@ static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
                      GTextAlignmentCenter, NULL);
 }
 
-// A flight category's colour, as on its track (pkjs/tracks.js FLIGHT), VFR green.
-static GColor category_color(const char *name) {
-  if (strcmp(name, "LIFR") == 0) return GColorMagenta;
-  if (strcmp(name, "IFR") == 0) return GColorRed;
-  if (strcmp(name, "MVFR") == 0) return GColorVividCerulean;
-  return GColorGreen;
-}
-
 // Px along the ring (radius r) between angles a and b, the short way round.
 static int apart_px(int32_t a, int32_t b, int r) {
   int32_t d = (a - b) % TRIG_MAX_ANGLE;
@@ -133,7 +125,7 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
       case 'E': ring_icon(ctx, p); break;
       case 'H': pill(ctx, p, t, GColorChromeYellow); break;
       case 'L': pill(ctx, p, t, GColorCeleste); break;
-      case 'C': pill(ctx, p, t, category_color(t + 1)); break;
+      case 'C': pill(ctx, p, t, trip_color(t + 1)); break;
       default: break;
     }
   }
