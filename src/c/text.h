@@ -13,6 +13,8 @@ void text_in(GContext *ctx, const char *s, GFont f, GRect r);
 // Cuts s to fit `room` in f, at a word boundary if it can, ending in "…".
 void text_ellipsize(char *s, GFont f, int room);
 
+// Capitals, for the day and month names strftime writes.
+void text_upcase(char *s);
 // "14:30" or "2:30", as the watch's 12/24-hour setting says.
 void text_clock(time_t t, char *out, size_t size);
 // Time left, exactly: "5h 20m", "5h", "42m", "1m".

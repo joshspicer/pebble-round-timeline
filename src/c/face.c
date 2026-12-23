@@ -4,27 +4,28 @@
 #include "options.h"
 #include "pins.h"
 #include "ring.h"
+#include "rows.h"
 #include "text.h"
 #include "trip.h"
 #include <string.h>
 
 // The face on a 260 × 260 round screen (gabbro, developer.repebble.com/guides/tools-and-resources/
-// hardware-information): the timeline ring at the edge (ring.c), the dial inside it, the date above the hub
-// and the next event below it, all inside the ring, each as the settings say (options.h). More Info brings
-// everything up to full brightness, puts the temperature and the next sunrise or sunset in the date's place
-// (or the date, if that's what's there at rest), and names the event after the next one, or for a trip its
-// airports' forecasts (trip.c).
-// The hands or, between the two lines, the time in digits: the now marker shows the hour either way. With no
-// event, the date and digits move down together to the middle.
+// hardware-information): the timeline ring at the edge (ring.c), the dial inside it, the top row above the hub
+// and the next event below it, or the bottom row while there's none (rows.c), all inside the ring, each as the
+// settings say (options.h). More Info brings everything up to full brightness, puts the weather in the top row,
+// and names the event after the next one, or for a trip its airports' forecasts (trip.c).
+// The hands or, between the two, the time in digits: the now marker shows the hour either way. With no event,
+// the digits and the rows there are sit together in the middle.
 // The lines sit where they do for two tracks and move with the ring as its tracks come and go, each as wide
 // as fits inside the hour marks at its height.
 _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is for Pebble Round 2 (gabbro)");
 #define DESIGN_INNER 115 // ring_inner() with two tracks: the offsets below are for it, and scale with it
-#define DATE_DY (-54)    // each line's centre, px below the dial's centre, and its height
-#define DATE_H 24
+#define ROW_DY 54        // each line's centre, px below the dial's centre (the top row's, above), and its height
+#define ROW_H 24
+#define ROW_CLEAR 3      // and the rows this much further in than the other lines, clear of the ring's labels
 #define TIME_DY (-8)
 #define TIME_H 42
-#define PAIR_DOWN 23     // without an event, the date and digits go this much lower, centred as one
+#define PAIR_DY 15       // the digits' centre with no event and only a row above them (or, with one below, above)
 #define WHEN_DY 36
 #define WHEN_H 20
 #define TITLE_DY 60
@@ -50,21 +51,17 @@ static GRect line_box(int dy, int h) {
   return GRect(c - half, c + y - h / 2, 2 * half, h);
 }
 
-// How much lower the date and digits go: not while there's an event, or the timeline peek covers the bottom.
-// By the settings, not what More Info has on the top line, so its flicks never move the time.
-static int lower(const FaceState *st) {
-  Event e;
-  if (opt(OPT_TIME) != TIME_DIGITAL || st->obstructed) return 0;
-  if (opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e)) return 0;
-  return opt(OPT_TOP) == TOP_NONE ? -TIME_DY : PAIR_DOWN;
+static GRect row_box(int dy) { return grect_inset(line_box(dy, ROW_H), GEdgeInsets(0, ROW_CLEAR)); }
+
+// How much lower the digits and the top row go when nothing else has the bottom row's place, to centre them with it.
+// By the settings, not what the rows have to show, so More Info's flicks and old data never move the time.
+static int lower(void) {
+  if (opt(OPT_TIME) != TIME_DIGITAL) return 0;
+  return PAIR_DY * ((opt(OPT_TOP) != ROW_NONE) - (opt(OPT_BOTTOM) != ROW_NONE)) - TIME_DY;
 }
 
-static void upcase(char *s) { for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 32; }
-
 // "15:28 in 5h 20m", "15:28" or "in 5h 20m" today, "SAT 09:30" later; the title under it, cut to fit ("…").
-static void event(GContext *ctx, const FaceState *st, GColor color) {
-  Event e;
-  if (opt(OPT_EVENT) == EVENT_OFF || !data_event(st->now, 0, &e)) return;
+static void event(GContext *ctx, const FaceState *st, Event e, GColor color) {
   GRect when_box = line_box(WHEN_DY, WHEN_H), title_box = line_box(TITLE_DY, TITLE_H);
   int airports = st->more ? trip_forecast(ctx, &e, (GRect[]){ when_box, title_box }, color) : 0;
   if (airports > 1) return; // both rows are taken
@@ -82,46 +79,13 @@ static void event(GContext *ctx, const FaceState *st, GColor color) {
     }
   } else {
     strftime(when, sizeof(when), "%a ", &day);
-    upcase(when);
+    text_upcase(when);
     strncat(when, clock, sizeof(when) - strlen(when) - 1);
   }
   text_ellipsize(when, text_small(), when_box.size.w);
   graphics_context_set_text_color(ctx, color);
   text_in(ctx, when, text_small(), when_box);
   if (!airports) trip_title(ctx, &e, title_box, color);
-}
-
-// The weather line: "43° · SUNSET 16:19" ("43° · SET 16:19" if that won't fit in `room`), either part
-// alone when the other isn't known.
-static void weather_line(time_t now, char *out, size_t size, int room) {
-  char temp[8], sun[20] = "", clock[8];
-  data_pill(SLOT_TEMP, now, temp, sizeof(temp));
-  time_t rise, set;
-  data_next_sun(now, &rise, &set);
-  time_t next = rise && (!set || rise < set) ? rise : set;
-  if (next) text_clock(next, clock, sizeof(clock));
-  for (int shorter = 0; shorter < 2; shorter++) {
-    if (next) {
-      snprintf(sun, sizeof(sun), "%s %s", next == rise ? (shorter ? "RISE" : "SUNRISE") : (shorter ? "SET" : "SUNSET"),
-               clock);
-    }
-    snprintf(out, size, "%s%s%s", temp, temp[0] && sun[0] ? " \xc2\xb7 " : "", sun);
-    if (text_w(out, text_small()) <= room) return;
-  }
-}
-
-// The line above the hub: the date as the settings say, or the weather. More Info shows the weather (if
-// it's known), or the day and date when the weather is already there.
-static void top_line(const FaceState *st, char *out, size_t size, int room) {
-  static const char *const kFormats[] = { [TOP_DAY] = "%a %d", [TOP_DATE] = "%d %b", [TOP_MONTH] = "%b %d" };
-  Top top = opt(OPT_TOP);
-  out[0] = '\0';
-  if (st->more != (top == TOP_WEATHER)) weather_line(st->now, out, size, room);
-  if (st->more && top == TOP_WEATHER) top = TOP_DAY;
-  if (!out[0] && top < TOP_WEATHER) {
-    strftime(out, size, kFormats[top], localtime(&st->now));
-    upcase(out);
-  }
 }
 
 void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
@@ -133,13 +97,15 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   ring_draw(ctx, bounds, st->now, lit);
   dial_marks(ctx, bounds, st->now, lit);
   pins_draw(ctx, bounds, st->now);
-  char top[40];
-  int down = lower(st);
-  GRect top_box = line_box(DATE_DY + down, DATE_H);
-  top_line(st, top, sizeof(top), top_box.size.w);
-  graphics_context_set_text_color(ctx, text);
-  text_in(ctx, top, text_small(), top_box);
-  if (!st->obstructed) event(ctx, st, text); // else it would be half covered
+  Event e;
+  bool busy = opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e);
+  bool open = !busy && !st->obstructed; // the timeline peek would half cover an event or the bottom row
+  int down = open ? lower() : 0;
+  // Rows either side of digits are as far from them.
+  int below = opt(OPT_TIME) == TIME_DIGITAL ? down + 2 * TIME_DY : 0;
+  GRect bottom = row_box(ROW_DY + below);
+  rows_draw(ctx, st->now, st->more, row_box(down - ROW_DY), open ? &bottom : NULL, text);
+  if (busy && !st->obstructed) event(ctx, st, e, text);
   if (opt(OPT_TIME) == TIME_DIGITAL) {
     dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);
     return;

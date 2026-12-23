@@ -5,7 +5,7 @@
 
 // One slot per message key (data.c slot_key): the tracks are TRACK0..TRACK3, outside in.
 #define TRACKS 4
-typedef enum { SLOT_EVENTS, SLOT_TRIPS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
+typedef enum { SLOT_EVENTS, SLOT_TRIPS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_AIRPORT, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
 
 // PERSIST_STRING_MAX_LENGTH is 256 (pebble.h), so every value fits one persist key; the phone keeps
 // each message value under that (pkjs/schedule.js `encode`).

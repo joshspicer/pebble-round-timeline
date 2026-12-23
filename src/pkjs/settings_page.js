@@ -95,7 +95,7 @@ function pageScript(SECTIONS, S) {
       if (on(s) && s.group) {
         seen.forEach(function (p) {
           if (words || p.group !== s.group) return;
-          if (v[p.id] === v[s.id] || covers(option(p), v[s.id]) || covers(o, v[p.id])) words = 'Repeats ' + p.short;
+          if ((v[p.id] === v[s.id] && !o.blank) || covers(option(p), v[s.id]) || covers(o, v[p.id])) words = 'Repeats ' + p.short;
         });
         seen.push(s);
       }

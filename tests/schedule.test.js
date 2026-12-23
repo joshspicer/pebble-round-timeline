@@ -58,22 +58,20 @@ test('settings: defaults, unknown values, and the watch\'s OPTIONS (src/c/option
   global.localStorage = { getItem: function (k) { return store[k] || null; }, setItem: function (k, v) { store[k] = String(v); } };
   var config = require('../src/pkjs/config');
   var fs = require('fs'), h = fs.readFileSync(__dirname + '/../src/c/options.h', 'utf8');
-  var c = fs.readFileSync(__dirname + '/../src/c/options.c', 'utf8');
   var upper = function (id) { return id.toUpperCase(); };
-  // The watch's fields are the watch settings, in order, each as wide as config.js says.
+  // The watch's fields are the watch settings, in order, each choice's values its options (a group's share one list).
   var fields = h.match(/OPT_[A-Z_]+(?=[,\s])/g).filter(function (n) { return n !== 'OPT_COUNT' && n !== 'OPT_DEFAULT'; });
   fields = fields.filter(function (n, i) { return fields.indexOf(n) === i; });
   assert.deepStrictEqual(fields, config.WATCH.map(function (s) { return 'OPT_' + upper(s.id); }));
   config.WATCH.forEach(function (s) {
-    assert.ok(c.indexOf('[OPT_' + upper(s.id) + '] = ' + config.width(s) + ',') >= 0, s.id + ' width');
     if (s.kind !== 'choice') return;
     var enums = (h.match(/typedef enum \{[^}]*\}/g) || []).join(' ');
-    var re = new RegExp('\\b' + upper(s.id) + '_([A-Z0-9_]+)', 'g'), names = [], m;
+    var re = new RegExp('\\b' + upper(s.group || s.id) + '_([A-Z0-9_]+)', 'g'), names = [], m;
     while ((m = re.exec(enums))) names.push(m[1].toLowerCase());
     assert.deepStrictEqual(names, s.options.map(function (o) { return o.id; }), s.id + ' choices');
   });
   var d = config.defaults();
-  assert.strictEqual(config.options(d), eval(h.match(/#define OPT_DEFAULT ([^/]*)/)[1]));
+  assert.strictEqual(config.options(d), h.match(/#define OPT_DEFAULT "(.*)"/)[1]);
   // Saving keeps known values and puts unknown ones back to their defaults.
   assert.ok(config.save(encodeURIComponent(JSON.stringify({ ring: 'spiral', seconds: 'more', track2: 'tides', fahrenheit: 'yes' }))));
   var s = config.load();
@@ -165,6 +163,8 @@ test('TAF: flight categories along the main line, BECMG carrying on what it leav
   assert.deepStrictEqual(taf.timeline(null, report), [{ start: 0, end: 100, category: 'MVFR' },
     { start: 100, end: 150, category: 'IFR' }, { start: 150, end: 200, category: 'IFR', possible: 'LIFR' },
     { start: 200, end: 300, category: 'IFR' }, { start: 300, end: 400, category: 'VFR' }]);
+  // The airport's row changes as they do, and is empty once the TAF ends.
+  assert.deepStrictEqual(taf.lines('KPAE', taf.periods(report), 150), [[100, 'KPAE IFR'], [300, 'KPAE VFR'], [400, '']]);
   assert.deepStrictEqual(['kpae', ' sea ', 'EGLL', 'K1', 'KPAE!'].map(taf.airport), ['KPAE', 'KSEA', 'EGLL', '', '']);
   // On the track VFR is a gap; settings clean the airport.
   var lines = require('../src/pkjs/tracks').track('taf', { now: 0, taf: taf.periods(report) });

@@ -40,6 +40,10 @@ static GRect recolor(GContext *ctx, const char *s, const char *at, const char *w
   return box;
 }
 
+void trip_category(GContext *ctx, const char *line, const char *category, GRect r) {
+  recolor(ctx, line, category, category, text_small(), r, trip_color(category));
+}
+
 void trip_title(GContext *ctx, const Event *e, GRect r, GColor color) {
   char title[sizeof(e->title) + 4]; // room for the "…"
   strncpy(title, e->title, sizeof(title));

@@ -46,15 +46,20 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   buzz when a trip's forecast gets worse. A code counts in a route, or on its own when it starts with the
   same letter as your airport's, since many are words too (SAVE, HEAT). Titles are read on the phone; only
   the codes are looked up. It's a glance at the weather, not a briefing.
-- **The middle** has the date above the hub and the next event below it: "14:12 in 5h 20m" over its title
-  (today), or "SUN 09:30" (later), within 12 hours. The event gives way when the system's timeline peek covers it.
+- **The middle** has the top row above the hub and the next event below it: "14:12 in 5h 20m" over its title
+  (today), or "SUN 09:30" (later), within 12 hours. While there's no event, the bottom row has its place. Both give way
+  when the system's timeline peek covers them.
+- **The top and bottom rows** (`src/c/rows.c`) each show one of the same things: the date, UTC ("18:10Z", always
+  24-hour), the two together ("SAT 19 · 18:10Z"), the temperature, the next sunrise or sunset, the airport's flight
+  category now ("KPAE MVFR"), the battery, or nothing. When it's another day in UTC the row says so: "SAT 19 · SUN 02:10Z",
+  or "02:10Z+1" where there's less room.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
 - **Or big digits** (`src/c/digits.c`) between the date and the next event, in the hands' colour and the largest
   number font that fits any time inside the ring. The marker still shows now, and the face redraws once a minute.
-  With no event, the date and digits sit together in the middle.
+  With no event, the digits and the rows sit together in the middle.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
-  to full brightness, the top line shows the temperature and the next sunrise or sunset, the face names the
+  to full brightness, the top row shows the temperature and the next sunrise or sunset (less what the bottom row has), the face names the
   event after next (or for a trip, its airports' forecasts), and the phone is asked for fresh data. It lasts a minute, or until the gesture again.
   Watchfaces get no buttons (pebble.h) and no touch (PebbleOS `applib/touch_service.c`), so flicks are the
   gesture (`accel_tap_service_subscribe`).
@@ -71,7 +76,7 @@ look and its Save are `settings_shell.js`, the same file as in
   (Daylight with Sky and rain, say) or one without the airport it needs is flagged on the page.
 - **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
   flight category changes and a crosswind over your limit (with an airport set).
-- **Text:** the top line (the date's format, the weather, or nothing), the next event's line (time and countdown,
+- **Text:** the top and bottom rows, the next event's line (time and countdown,
   either alone, or hidden), whether airports in its title show their forecast, and bright at rest.
 - **More Info:** two flicks, three or off, and how long it lasts.
 - **Buzz:** before an event, when a trip's forecast gets worse, on the hour, when the phone disconnects. None of them in Quiet Time.
@@ -81,9 +86,9 @@ look and its Save are `settings_shell.js`, the same file as in
   nothing came for that code.
 - **Other:** sample data. The SDK emulator shows it until settings are saved.
 
-The watch's settings travel as `OPTIONS`, one number holding a field for each, in the table's order;
+The watch's settings travel as `OPTIONS`, a character for each in the table's order;
 `src/c/options.h` lists the same fields and choices, and `npm test` checks the two match. Adding a setting
-is an entry in the table, a field in `options.h` (and its width in `options.c`), and its use on the watch.
+is an entry in the table, a field and its default in `options.h`, and its use on the watch.
 
 ## Phone → watch
 
@@ -97,10 +102,11 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | `EVENTS` | events still to start, `start\ttitle`, soonest first: the middle's next event |
 | `TRIPS` | the forecasts for events that name airports, at the event's start: `KPAE:MVFR/IFR KBOI:VFR` (MVFR, maybe IFR), nothing after the colon for none |
 | `WORSE` | a trip's forecast has got worse: buzz, and show More Info |
-| `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset`: the weather line |
+| `SUN` | sunrises and sunsets, `unix\tSunrise` / `unix\tSunset`: the rows |
 | `TRACK0`…`TRACK3` | the tracks, outside in: spans whose text is the colour at rest and lit, two GColor8 bytes in hex (`E4F8`), maybe then a second pair for a stripe of what's only possible (`C7CBE0F0`; `00` is clear), or `e` for a calendar block, which the watch colours itself |
 | `PINS` | the icons: `unix\tR` sunrise, `S` sunset, `D` rain starts, `F` snow starts, `E` an event starts, `H43` / `L28` the high and low, `CIFR` the flight category changing, `N` night landings counting, `X18` the crosswind over the limit |
 | `TEMP` | the temperature, `0\t43°`, then `fetched+3h\t` so an old one disappears |
+| `AIRPORT` | the airport and its flight category from each change on, `unix\tKPAE MVFR`, while a row shows it |
 | `OPTIONS` | the watch's settings (above) |
 | `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
 
@@ -124,7 +130,7 @@ Sources:
 - **Air quality:** Open-Meteo's [air quality API](https://open-meteo.com/en/docs/air-quality-api),
   `hourly=us_aqi`, only while a track shows it.
 - **METAR and TAF:** the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (no key),
-  `/api/data/metar` and `/api/data/taf` with `ids=<ICAO>&format=json`, only while a track shows them
+  `/api/data/metar` and `/api/data/taf` with `ids=<ICAO>&format=json`, only while something shows them
   (`src/pkjs/taf.js`). The track is the METAR's category for an hour from its observation (routine
   METARs are hourly), then the TAF's main line (the base forecast, FM and BECMG) until it ends. TEMPO and
   PROB groups are only possible: where one is worse than the main line, its colour runs as a thin stripe

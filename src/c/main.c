@@ -125,8 +125,8 @@ static void subscribe(void) {
 }
 
 static void inbox(DictionaryIterator *iter, void *ctx) {
-  Tuple *bits = dict_find(iter, MESSAGE_KEY_OPTIONS);
-  bool changed = bits && options_set(bits->value->int32);
+  Tuple *options = dict_find(iter, MESSAGE_KEY_OPTIONS);
+  bool changed = options && options->type == TUPLE_CSTRING && options_set(options->value->cstring);
   if (changed) subscribe();
   if (data_receive(iter) || changed) redraw();
   if (dict_find(iter, MESSAGE_KEY_WORSE) && !quiet_time_is_active()) { // a trip's forecast got worse

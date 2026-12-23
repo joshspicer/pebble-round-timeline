@@ -2,14 +2,14 @@
 // pebblejs://close#<json>, the PebbleKit JS configuration flow (developer.repebble.com guides: app
 // configuration).
 //
-// SECTIONS is every setting, once: the page draws from it, and the watch's settings are packed from it into
-// OPTIONS, one field each in the order listed (src/c/options.h has the same fields and choices in the same
+// SECTIONS is every setting, once: the page draws from it, and the watch's settings go from it into OPTIONS,
+// one character each in the order listed (src/c/options.h has the same fields and choices in the same
 // order; tests/schedule.test.js checks they match). A choice's first option is its default unless `def`
 // says otherwise. `phone: true` settings stay on the phone. `needs: [id, n]` shows a setting only while
 // choice `id` is at its nth option or later (a track past the count is hidden), and
 // `unless: [id, option]` hides it while choice `id` is at that option. A text setting is cleaned
-// by its `clean` (empty if it isn't valid). Settings in one `group` (the tracks) are warned on the page when
-// they repeat each other: the same option, or one whose `covers` has the other's. An option that
+// by its `clean` (empty if it isn't valid). Settings in one `group` (the tracks, the rows) are warned on the page
+// when they repeat each other: the same option (unless it's `blank`), or one whose `covers` has the other's. An option that
 // `requires` [setting, words] is warned while that setting is empty.
 var page = require('./settings_page');
 var taf = require('./taf');
@@ -45,6 +45,12 @@ var KINDS = [['sky', 'Sky and rain', undefined, { covers: ['daylight', 'rain'] }
   ['clouds', 'Cloud cover'], ['uv', 'UV index'], ['air', 'Air quality'],
   ['taf', 'METAR + TAF', undefined, { requires: ['airport', 'Set the airport below'] }],
   ['crosswind', 'Crosswind', undefined, { requires: ['airport', 'Set the airport below'] }]];
+// What the top and bottom rows can show (src/c/rows.c).
+var ROWS = [['day', 'SAT 19', undefined, { covers: ['date', 'month'] }], ['date', '19 DEC', undefined, { covers: ['month'] }],
+  ['month', 'DEC 19'], ['day_utc', 'SAT 19 · 18:10Z', undefined, { covers: ['day', 'date', 'month', 'utc'] }],
+  ['utc', '18:10Z'], ['weather', 'Temperature and sun', undefined, { covers: ['temp', 'sun'] }], ['temp', 'Temperature'],
+  ['sun', 'Sunrise or sunset'], ['airport', 'Flight category', undefined, { requires: ['airport', 'Set the airport below'] }],
+  ['battery', 'Battery'], ['none', 'Nothing', undefined, { blank: true }]];
 var LIMITS = [5, 8, 10, 12, 15, 20, 25, 30]; // knots
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
@@ -80,9 +86,8 @@ var SECTIONS = [
     toggle('pin_flight', 'Flight category changes', 'At the airport set below', true, { phone: true }),
     toggle('pin_crosswind', 'Crosswind over your limit', 'And how strong it gets', true, { phone: true })] },
   { title: 'Text', settings: [
-    choice('top', 'Top line', [['day', 'SAT 19'], ['date', '19 DEC'], ['month', 'DEC 19'],
-      ['weather', 'Weather'], ['none', 'Nothing']],
-      { sub: 'Weather is the temperature and the next sunrise or sunset' }),
+    choice('top', 'Top row', ROWS, { group: 'row', short: 'the top row', sub: '18:10Z is the time in UTC' }),
+    choice('bottom', 'Bottom row', ROWS, { group: 'row', def: 'none', sub: 'The next event takes its place' }),
     choice('event', 'Next event', [['both', '14:12 in 5h 20m'], ['time', '14:12'], ['countdown', 'in 5h 20m'],
       ['off', 'Hidden']], { sub: 'Within 12 hours' }),
     toggle('trips', 'Airports in the title', 'KPAE-KBOI in the colours of their forecasts. Only the codes leave the phone.',
@@ -117,14 +122,6 @@ var SECTIONS = [
 var ALL = [].concat.apply([], SECTIONS.map(function (s) { return s.settings; }));
 var WATCH = ALL.filter(function (s) { return !s.phone; });
 
-// A field's width in OPTIONS: enough bits for its choices.
-function width(s) {
-  if (s.kind === 'switch') return 1;
-  var w = 1;
-  while ((1 << w) < s.options.length) w++;
-  return w;
-}
-
 function valid(s, v) {
   if (s.kind === 'switch') return typeof v === 'boolean';
   if (s.kind === 'text') return typeof v === 'string';
@@ -158,16 +155,16 @@ function save(response) {
   return true;
 }
 
-// The watch's OPTIONS: each watch setting's value (a switch's 0/1, a choice's index) in its field.
+// The watch's OPTIONS: a character for each watch setting, '0' plus its value (a switch's 0/1, a choice's index).
 function options(v) {
-  var bits = 0, shift = 0;
-  WATCH.forEach(function (s) {
+  return WATCH.map(function (s) {
     var n = s.kind === 'switch' ? (v[s.id] ? 1 : 0) : s.options.map(function (o) { return o.id; }).indexOf(v[s.id]);
-    bits |= Math.max(0, n) << shift;
-    shift += width(s);
-  });
-  return bits;
+    return String.fromCharCode(48 + Math.max(0, n));
+  }).join('');
 }
+
+// Whether the top or the bottom row is set to `id`.
+function row(v, id) { return v.top === id || v.bottom === id; }
 
 // What each of the watch's tracks shows: the track settings up to the count, null past it.
 function trackKinds(v) {
@@ -192,5 +189,5 @@ function pageURL(notes) {
   return page.url(v, sections);
 }
 
-module.exports = { KINDS: KINDS, trackKinds: trackKinds, load: load, save: save, saved: saved, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
-  width: width, defaults: function () { return checked(null); } };
+module.exports = { KINDS: KINDS, trackKinds: trackKinds, row: row, load: load, save: save, saved: saved, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
+  defaults: function () { return checked(null); } };

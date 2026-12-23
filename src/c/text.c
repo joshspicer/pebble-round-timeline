@@ -44,6 +44,8 @@ void text_ellipsize(char *s, GFont f, int room) {
   }
 }
 
+void text_upcase(char *s) { for (; *s; s++) if (*s >= 'a' && *s <= 'z') *s -= 32; }
+
 void text_clock(time_t t, char *out, size_t size) {
   strftime(out, size, clock_is_24h_style() ? "%H:%M" : "%l:%M", localtime(&t));
   if (out[0] == ' ') memmove(out, out + 1, strlen(out));
@@ -61,4 +63,3 @@ void text_countdown(int seconds, char *out, size_t size) {
   int minutes = (seconds + 59) / 60;
   span(minutes < 1 ? 1 : minutes, out, size);
 }
-

@@ -5,6 +5,8 @@
 // timeBec, fcstChange} and the same weather]); unix seconds, ft, statute miles, knots. Pure functions (no
 // Pebble APIs), so the tests run them in node.
 
+var schedule = require('./schedule');
+
 // Routine METARs are hourly (Federal Meteorological Handbook No. 1), so one stands for an hour.
 var METAR_FOR = 3600;
 var CATEGORIES = ['VFR', 'MVFR', 'IFR', 'LIFR'];
@@ -135,6 +137,13 @@ function timeline(metar, taf, kind) {
   return maybe(out, g.possible, kind.worse);
 }
 
+// A flight category timeline as the airport's row: "KPAE MVFR" from each change on, nothing once it ends.
+function lines(id, timeline, now) {
+  return schedule.spans(timeline.filter(function (p) { return p.end > now; }).map(function (p) {
+    return { start: p.start, end: p.end, text: id + ' ' + p.category };
+  }));
+}
+
 // ICAO identifiers are four letters or digits; a three-letter US one gets its K. Anything else: none.
 function airport(id) {
   var s = String(id || '').trim().toUpperCase();
@@ -142,5 +151,5 @@ function airport(id) {
   return /^[A-Z0-9]{4}$/.test(s) ? s : '';
 }
 
-module.exports = { timeline: timeline, worse: worse, MAIN: MAIN, layers: layers, observed: observed, periods: periods, category: category,
+module.exports = { timeline: timeline, lines: lines, worse: worse, MAIN: MAIN, layers: layers, observed: observed, periods: periods, category: category,
   airport: airport };

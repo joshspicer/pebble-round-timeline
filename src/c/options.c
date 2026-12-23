@@ -1,32 +1,23 @@
 #include "options.h"
+#include <string.h>
 
 #define PERSIST_OPTIONS 100 // apart from data.c's message keys
 
-// Each field's width in bits (pkjs/config.js width): one for a switch, enough for a choice's options.
-static const uint8_t kWidth[OPT_COUNT] = {
-  [OPT_TIME] = 1, [OPT_HANDS] = 2, [OPT_BOLD] = 1, [OPT_SECONDS] = 2, [OPT_RING] = 1, [OPT_TRACKS] = 2,
-  [OPT_GUIDES] = 1, [OPT_MARKS] = 2, [OPT_THEME] = 2, [OPT_TOP] = 3, [OPT_EVENT] = 2, [OPT_BRIGHT] = 1,
-  [OPT_GESTURE] = 2, [OPT_MORE_FOR] = 2, [OPT_ALERT] = 2, [OPT_CHIME] = 1, [OPT_DISCONNECT] = 1, [OPT_UPDATE] = 2,
-};
+static char s_options[OPT_COUNT + 1] = OPT_DEFAULT;
 
-static int32_t s_bits = OPT_DEFAULT;
-
+// Only a saved string with every field counts.
 void options_load(void) {
-  if (persist_exists(PERSIST_OPTIONS)) s_bits = persist_read_int(PERSIST_OPTIONS);
+  if (persist_get_size(PERSIST_OPTIONS) == sizeof(s_options)) persist_read_string(PERSIST_OPTIONS, s_options, sizeof(s_options));
 }
 
-bool options_set(int32_t bits) {
-  if (bits == s_bits) return false;
-  s_bits = bits;
-  persist_write_int(PERSIST_OPTIONS, bits);
+bool options_set(const char *options) {
+  if (strlen(options) != OPT_COUNT || strcmp(options, s_options) == 0) return false;
+  strcpy(s_options, options);
+  persist_write_string(PERSIST_OPTIONS, s_options);
   return true;
 }
 
-int opt(OptField f) {
-  int shift = 0;
-  for (int i = 0; i < f; i++) shift += kWidth[i];
-  return s_bits >> shift & ((1 << kWidth[f]) - 1);
-}
+int opt(OptField f) { return s_options[f] - '0'; }
 
 int opt_more_seconds(void) {
   static const int16_t kSeconds[] = { 60, 30, 120, 300 };

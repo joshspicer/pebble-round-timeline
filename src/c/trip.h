@@ -5,6 +5,9 @@
 // A flight category's colour (aviationweather.gov's; VFR green).
 GColor trip_color(const char *category);
 
+// A line of text_small centred in r has `category`, which is part of it, drawn again in its colour.
+void trip_category(GContext *ctx, const char *line, const char *category, GRect r);
+
 // An event's title centred in r, each airport it names in its forecast's colour.
 void trip_title(GContext *ctx, const Event *e, GRect r, GColor color);
 

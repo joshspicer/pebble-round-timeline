@@ -151,6 +151,7 @@ function build(ctx, s) {
     SUN: schedule.encode(ctx.sun),
     TEMP: ctx.current === undefined ? '' :
       schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
+    AIRPORT: config.row(s, 'airport') ? schedule.encode(taf.lines(ctx.airport || s.airport, ctx.taf, ctx.now)) : '',
     PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, night: s.pin_night, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
       flight: s.pin_flight, crosswind: s.pin_crosswind, fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
   };
@@ -161,7 +162,7 @@ function build(ctx, s) {
 // `only` sends just the keys msg has (the watch keeps each key on its own); otherwise every key, so a
 // cleared schedule clears what the watch stored. `sent` runs once the watch has it.
 function send(msg, only, sent) {
-  var out = {}, keys = ['EVENTS', 'TRIPS', 'SUN', 'TEMP', 'PINS'];
+  var out = {}, keys = ['EVENTS', 'TRIPS', 'SUN', 'TEMP', 'PINS', 'AIRPORT'];
   for (var i = 0; i < TRACKS; i++) keys.push('TRACK' + i);
   keys.forEach(function (k) {
     if (!only || msg[k] !== undefined) out[k] = msg[k] === undefined || msg[k] === null ? '' : msg[k];
@@ -242,7 +243,7 @@ function refresh() {
   };
   var across = kinds.indexOf('crosswind') >= 0 || s.pin_crosswind;
   if (s.airport && across) ask('details', reportURL('airport', s.airport), RUNWAYS_FOR);
-  if (s.airport && (across || kinds.indexOf('taf') >= 0 || s.pin_flight)) {
+  if (s.airport && (across || kinds.indexOf('taf') >= 0 || s.pin_flight || config.row(s, 'airport'))) {
     ask('metar', reportURL('metar', s.airport));
     ask('taf', reportURL('taf', s.airport));
   }

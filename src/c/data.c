@@ -10,6 +10,7 @@ static uint32_t slot_key(Slot s) {
     case SLOT_SUN: return MESSAGE_KEY_SUN;
     case SLOT_TEMP: return MESSAGE_KEY_TEMP;
     case SLOT_PINS: return MESSAGE_KEY_PINS;
+    case SLOT_AIRPORT: return MESSAGE_KEY_AIRPORT;
     default: { // the track keys are in a row (package.json)
       static const uint32_t *const kTracks[] = { &MESSAGE_KEY_TRACK0, &MESSAGE_KEY_TRACK1, &MESSAGE_KEY_TRACK2,
                                                  &MESSAGE_KEY_TRACK3 };
