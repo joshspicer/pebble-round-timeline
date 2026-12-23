@@ -5,7 +5,7 @@
 typedef struct {
   time_t now;
   bool more;        // More Info is on (a gesture)
-  bool obstructed;  // the system covers the bottom of the screen (layer_get_unobstructed_bounds)
+  int open;         // px from the top that the system leaves uncovered (layer_get_unobstructed_bounds)
 } FaceState;
 
 void face_init(void);

@@ -110,7 +110,7 @@ static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
 static void clear_mark(GContext *ctx, GPoint c, int32_t a, int along) {
   int32_t hour = TRIG_MAX_ANGLE * ((a * 12 + TRIG_MAX_ANGLE / 2) / TRIG_MAX_ANGLE) / 12;
   int out = ring_inner() - 3, in = ring_inner() - MARK_IN;
-  if (ring_apart(a, hour, in) > along + MARK_W / 2) return;
+  if (ring_apart(a, hour, in) > along + MARK_W) return;
   int32_t sin = sin_lookup(hour), cos = cos_lookup(hour);
   graphics_context_set_stroke_color(ctx, GColorBlack);
   graphics_context_set_stroke_width(ctx, MARK_W);
@@ -127,7 +127,7 @@ static bool clear_of_text(GPoint p, int half) {
   return text_clear(GRect(p.x - w, p.y - h, 2 * w, 2 * h));
 }
 
-void pins_draw(GContext *ctx, GRect bounds, time_t now) {
+void pins_draw(GContext *ctx, GRect bounds, time_t now, int open) {
   Span pins[MAX_PINS];
   time_t ahead = ring_ahead() < FULL - BEHIND ? ring_ahead() : FULL - BEHIND;
   int n = data_points(SLOT_PINS, now, now + ahead, pins, MAX_PINS);
@@ -152,6 +152,7 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
     if (at > r) at = r;
     GPoint p = pin_at(c, a, at);
     for (int out = 1; out <= OUT_MOST && !clear_of_text(p, half); out++) p = pin_at(c, a, at + out);
+    if (p.y + BACK_R > open) continue; // whole, or not at all
     clear_mark(ctx, c, a, along);
     if (!is_pill(t)) {
       graphics_context_set_fill_color(ctx, GColorBlack);

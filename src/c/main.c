@@ -28,7 +28,7 @@ static time_t s_alerted; // the start of the last event buzzed for
 static void canvas_update(Layer *layer, GContext *ctx) {
   time_t now = time(NULL);
   GRect bounds = layer_get_bounds(layer), open = layer_get_unobstructed_bounds(layer);
-  FaceState st = { .now = now, .more = s_more_until > now, .obstructed = open.size.h < bounds.size.h };
+  FaceState st = { .now = now, .more = s_more_until > now, .open = open.size.h };
   face_draw(ctx, bounds, &st);
 }
 

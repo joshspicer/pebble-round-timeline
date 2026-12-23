@@ -35,8 +35,7 @@ static GRect recolor(GContext *ctx, const char *s, const char *at, const char *w
   upto[n] = '\0';
   int w = text_w(word, f), x = r.origin.x + (r.size.w - text_w(s, f)) / 2 + text_w(upto, f) - w;
   GRect box = GRect(x, r.origin.y, w, r.size.h);
-  graphics_context_set_text_color(ctx, color);
-  text_in(ctx, word, f, box);
+  text_over(ctx, word, f, box, color);
   return box;
 }
 
@@ -48,8 +47,7 @@ void trip_title(GContext *ctx, const Event *e, GRect r, GColor color) {
   char title[sizeof(e->title) + 4]; // room for the "…"
   strncpy(title, e->title, sizeof(title));
   text_ellipsize(title, text_title(), r.size.w);
-  graphics_context_set_text_color(ctx, color);
-  text_in(ctx, title, text_title(), r);
+  text_in(ctx, title, text_title(), r, color);
   Leg leg;
   for (int i = 0; i < MAX_LEGS && data_leg(e->start, i, &leg); i++) {
     if (!leg.category[0]) continue;
@@ -77,8 +75,7 @@ int trip_forecast(GContext *ctx, const Event *e, const GRect rows[2], GColor col
       snprintf(line, sizeof(line), "%s %s, maybe %s", l->code, l->category, l->possible);
       if (text_w(line, text_small()) > r.size.w) snprintf(line, sizeof(line), "%s %s/%s", l->code, l->category, l->possible);
     }
-    graphics_context_set_text_color(ctx, color);
-    text_in(ctx, line, text_small(), r);
+    text_in(ctx, line, text_small(), r, color);
     const char *after = line + strlen(l->code), *p = l->category[0] ? find(line, after, l->category) : NULL;
     if (p) recolor(ctx, line, p, l->category, text_small(), r, trip_color(l->category));
     p = p && l->possible[0] ? find(line, p + strlen(l->category), l->possible) : NULL;

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #define MAX_AT 12
+#define OUTLINE 2  // px, as the hands' keylines (dial.c)
 #define CAPS_H 14 // a line's capitals and a little room
 
 static GFont s_small, s_title;
@@ -43,11 +44,21 @@ bool text_clear(GRect r) {
   return true;
 }
 
-void text_in(GContext *ctx, const char *s, GFont f, GRect r) {
+void text_over(GContext *ctx, const char *s, GFont f, GRect r, GColor color) {
+  graphics_context_set_text_color(ctx, color);
+  graphics_draw_text(ctx, s, f, line_box(r, f), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+}
+
+void text_in(GContext *ctx, const char *s, GFont f, GRect r, GColor color) {
   GPoint c = grect_center_point(&r);
   int w = text_w(s, f);
   text_at(GRect(c.x - w / 2, c.y - CAPS_H / 2, w, CAPS_H));
-  graphics_draw_text(ctx, s, f, line_box(r, f), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+  for (int dy = -OUTLINE; dy <= OUTLINE; dy += OUTLINE) {
+    for (int dx = -OUTLINE; dx <= OUTLINE; dx += OUTLINE) {
+      if (dx || dy) text_over(ctx, s, f, GRect(r.origin.x + dx, r.origin.y + dy, r.size.w, r.size.h), GColorBlack);
+    }
+  }
+  text_over(ctx, s, f, r, color);
 }
 
 void text_ellipsize(char *s, GFont f, int room) {

@@ -6,8 +6,7 @@
 
 // The dial inside the ring: a mark at each hour (longer at 12, 3, 6 and 9), the now marker (a bar where the hour
 // hand points, through every track to a little inside the ring, so its shape tells it apart when the backlight
-// washes the colours out) and the hands, drawn last so
-// they sit over everything, as the settings say (options.h: marks, hand colour, bolder hands). Angles are
+// washes the colours out) and the hands, drawn before the text so they never hide a letter, as the settings say (options.h: marks, hand colour, bolder hands). Angles are
 // TRIG_MAX_ANGLE a turn from 12 o'clock, with sin_lookup/cos_lookup (pebble.h). The hands have black
 // keylines; white is the default because on a reflective screen it reads brightest with the backlight off.
 #define MARK_GAP 4       // between the ring and the marks

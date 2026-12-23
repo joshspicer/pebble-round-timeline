@@ -13,8 +13,10 @@ int text_w(const char *s, GFont f);
 void text_start(void);
 void text_at(GRect r);
 bool text_clear(GRect r);
-// Text centred in r (text_small or text_title).
-void text_in(GContext *ctx, const char *s, GFont f, GRect r);
+// Text centred in r (text_small or text_title), outlined in black so it stays readable in front of the hands.
+void text_in(GContext *ctx, const char *s, GFont f, GRect r, GColor color);
+// The same without the outline: a part of a line drawn over it again, in another colour.
+void text_over(GContext *ctx, const char *s, GFont f, GRect r, GColor color);
 // Cuts s to fit `room` in f, at a word boundary if it can, ending in "…".
 void text_ellipsize(char *s, GFont f, int room);
 

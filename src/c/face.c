@@ -83,35 +83,35 @@ static void event(GContext *ctx, const FaceState *st, Event e, GColor color) {
     strncat(when, clock, sizeof(when) - strlen(when) - 1);
   }
   text_ellipsize(when, text_small(), when_box.size.w);
-  graphics_context_set_text_color(ctx, color);
-  text_in(ctx, when, text_small(), when_box);
+  text_in(ctx, when, text_small(), when_box, color);
   if (!airports) trip_title(ctx, &e, title_box, color);
 }
 
 void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-  bool lit = st->more || opt(OPT_BRIGHT);
+  bool lit = st->more || opt(OPT_BRIGHT), digital = opt(OPT_TIME) == TIME_DIGITAL;
   // Digits stand out by their size, so what's round them can be white too; hands need it quieter.
-  GColor text = lit || opt(OPT_TIME) == TIME_DIGITAL ? GColorWhite : GColorLightGray;
+  GColor text = lit || digital ? GColorWhite : GColorLightGray;
 
   text_start();
   ring_draw(ctx, bounds, st->now, lit);
   dial_marks(ctx, bounds, st->now, lit);
+  if (!digital) { // before the text, which is outlined to stay readable in front of them
+    struct tm local = *localtime(&st->now);
+    Seconds sec = opt(OPT_SECONDS);
+    dial_hands(ctx, bounds, &local, sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && st->more));
+  }
   Event e;
   bool busy = opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e);
-  bool open = !busy && !st->obstructed; // the timeline peek would half cover an event or the bottom row
+  bool covered = st->open < bounds.size.h; // the timeline peek would half cover an event or the bottom row
+  bool open = !busy && !covered;
   int down = open ? lower() : 0;
   // Rows either side of digits are as far from them.
-  int below = opt(OPT_TIME) == TIME_DIGITAL ? down + 2 * TIME_DY : 0;
+  int below = digital ? down + 2 * TIME_DY : 0;
   GRect bottom = row_box(ROW_DY + below);
   rows_draw(ctx, st->now, st->more, row_box(down - ROW_DY), open ? &bottom : NULL, text);
-  if (busy && !st->obstructed) event(ctx, st, e, text);
-  bool digital = opt(OPT_TIME) == TIME_DIGITAL;
+  if (busy && !covered) event(ctx, st, e, text);
   if (digital) dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);
-  pins_draw(ctx, bounds, st->now); // clear of the text, so after it
-  if (digital) return;
-  struct tm local = *localtime(&st->now);
-  Seconds sec = opt(OPT_SECONDS);
-  dial_hands(ctx, bounds, &local, sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && st->more));
+  pins_draw(ctx, bounds, st->now, st->open); // clear of the text, so after it
 }

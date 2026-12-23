@@ -71,8 +71,7 @@ static bool compose(int parts, Row row, time_t now, int room, char *out, size_t 
 static void draw(GContext *ctx, int parts, Row row, time_t now, GRect box, GColor color) {
   char line[64];
   if (!compose(parts, row, now, box.size.w, line, sizeof(line))) return;
-  graphics_context_set_text_color(ctx, color);
-  text_in(ctx, line, text_small(), box);
+  text_in(ctx, line, text_small(), box, color);
   if (parts & AIRPORT) trip_category(ctx, line, strrchr(line, ' ') + 1, box); // "KPAE MVFR"
 }
 

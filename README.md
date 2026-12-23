@@ -49,13 +49,14 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   the codes are looked up. It's a glance at the weather, not a briefing.
 - **The middle** has the top row above the hub and the next event below it: "14:12 in 5h 20m" over its title
   (today), or "SUN 09:30" (later), within 12 hours. While there's no event, the bottom row has its place. Both give way
-  when the system's timeline peek covers them.
+  when the system's timeline peek covers them, and so do the ring's icons there.
 - **The top and bottom rows** (`src/c/rows.c`) each show one of the same things: the date, UTC ("18:10Z", always
   24-hour), the two together ("SAT 19 · 18:10Z"), the temperature, the next sunrise or sunset, the airport's flight
   category now ("KPAE MVFR"), the battery, or nothing. When it's another day in UTC the row says so: "SAT 19 · SUN 02:10Z",
   or "02:10Z+1" where there's less room.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
-  with the backlight off, and the ring's colours stay the ring's. A red second hand.
+  with the backlight off, and the ring's colours stay the ring's. They pass behind the text and the ring's labels, which
+  have a black outline, so a hand never hides a letter (MVFR can't look like VFR). A red second hand.
 - **Or big digits** (`src/c/digits.c`) between the date and the next event, in the hands' colour and the largest
   number font that fits any time inside the ring. The text round them is white, as they stand out by their size; round
   the hands it's a quieter grey, unless "Bright at rest" is on. The marker still shows now, and the face redraws once a minute.
