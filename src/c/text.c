@@ -2,7 +2,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define MAX_AT 12
+#define CAPS_H 14 // a line's capitals and a little room
+
 static GFont s_small, s_title;
+static GRect s_at[MAX_AT];
+static int s_count;
 
 void text_init(void) {
   s_small = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
@@ -25,7 +30,23 @@ static GRect line_box(GRect r, GFont f) {
   return GRect(r.origin.x, r.origin.y + (r.size.h - line_h) / 2 - lift, r.size.w, line_h + 4);
 }
 
+void text_start(void) { s_count = 0; }
+
+void text_at(GRect r) { if (s_count < MAX_AT) s_at[s_count++] = r; }
+
+bool text_clear(GRect r) {
+  for (int i = 0; i < s_count; i++) {
+    GRect both = r;
+    grect_clip(&both, &s_at[i]);
+    if (!grect_is_empty(&both)) return false;
+  }
+  return true;
+}
+
 void text_in(GContext *ctx, const char *s, GFont f, GRect r) {
+  GPoint c = grect_center_point(&r);
+  int w = text_w(s, f);
+  text_at(GRect(c.x - w / 2, c.y - CAPS_H / 2, w, CAPS_H));
   graphics_draw_text(ctx, s, f, line_box(r, f), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
 }
 

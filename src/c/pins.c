@@ -1,6 +1,7 @@
 #include "pins.h"
 #include "data.h"
 #include "ring.h"
+#include "text.h"
 #include "trip.h"
 #include <stdio.h>
 
@@ -13,25 +14,27 @@
 //   high, low            the temperature, yellow or ice blue
 //   a crosswind          "18X", red: over the settings' limit, and how strong it gets
 //   a flight category    its name, in aviationweather.gov's colours (VFR green, MVFR blue, IFR red, LIFR magenta)
-// They keep upright, so they read at a glance. One that would touch the last (by their widths) or the now
+// They keep upright, so they read at a glance. One that would touch the last (by their reach along the ring) or the now
 // marker is left out, and so is any in the ring's last hour: there the 12 hours come
-// round to now again, so an icon just behind the hand would read as now.
+// round to now again, so an icon just behind the hand would read as now. One that would touch the text moves out.
 #define PIN_IN 11        // the icons' centres, at least this far in from the ring's inner edge
 #define PIN_OFF 2        // a long label goes further in, to sit this far off the ring ...
 #define PIN_DEEPEST 104  // ... but its centre no closer to the dial's than this, clear of the text
+#define TEXT_CLEAR 3     // and this far from text
+#define OUT_MOST 18      // moving out at most this much for it
 #define MARK_IN 14       // the hour marks (dial.c) end this far inside the ring, and are at most ...
 #define MARK_W 5         // ... this wide with a little room
 #define BACK_R 8         // the black disc behind each
 #define PILL_CLEAR 2     // and the black pill reaches this far above and below its text
 #define SPACE_PX 3       // icons at least this far apart, edge to edge
-#define NOW_PX 12        // and this far from now, edge to centre
+#define NOW_PX 8         // and this far from now, edge to centre
 #define BEHIND 3600      // none in the ring's last this long
 #define FULL (12 * 3600) // the whole ring
 #define MAX_PINS 12
 
 static GFont s_font;
 
-void pins_init(void) { s_font = fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD); }
+void pins_init(void) { s_font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD); }
 
 static void sun(GContext *ctx, GPoint p, GColor color) {
   graphics_context_set_fill_color(ctx, color);
@@ -80,13 +83,13 @@ static bool is_pill(const char *t) { return t[0] == 'H' || t[0] == 'L' || t[0] =
 // crosswind ("X18").
 static GSize pill_size(const char *t, char *text, size_t size) {
   snprintf(text, size, t[0] == 'C' ? "%s" : t[0] == 'X' ? "%sX" : "%s\xc2\xb0", t + 1);
-  GSize s = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 60, 20), GTextOverflowModeFill,
+  GSize s = graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 60, 24), GTextOverflowModeFill,
                                                   GTextAlignmentCenter);
-  return GSize(s.w + 4, 14);
+  return GSize(s.w + 4, 16);
 }
 
-// How far an icon reaches along the ring from its centre.
-static int reach(const char *t) {
+// Half an icon's width.
+static int half_width(const char *t) {
   char text[8];
   return is_pill(t) ? pill_size(t, text, sizeof(text)).w / 2 : BACK_R;
 }
@@ -95,11 +98,11 @@ static int reach(const char *t) {
 static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
   char text[8];
   GSize size = pill_size(t, text, sizeof(text));
-  GRect box = GRect(p.x - size.w / 2, p.y - 7, size.w, 14);
+  GRect box = GRect(p.x - size.w / 2, p.y - 8, size.w, 16);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, grect_inset(box, GEdgeInsets(-PILL_CLEAR, 0)), 4, GCornersAll);
   graphics_context_set_text_color(ctx, color);
-  graphics_draw_text(ctx, text, s_font, GRect(box.origin.x, p.y - 10, box.size.w, 16), GTextOverflowModeFill,
+  graphics_draw_text(ctx, text, s_font, GRect(box.origin.x, p.y - 13, box.size.w, 22), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
 }
 
@@ -107,12 +110,21 @@ static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
 static void clear_mark(GContext *ctx, GPoint c, int32_t a, int along) {
   int32_t hour = TRIG_MAX_ANGLE * ((a * 12 + TRIG_MAX_ANGLE / 2) / TRIG_MAX_ANGLE) / 12;
   int out = ring_inner() - 3, in = ring_inner() - MARK_IN;
-  if (ring_apart(a, hour, in) > (along > BACK_R ? along : BACK_R) + MARK_W / 2) return;
+  if (ring_apart(a, hour, in) > along + MARK_W / 2) return;
   int32_t sin = sin_lookup(hour), cos = cos_lookup(hour);
   graphics_context_set_stroke_color(ctx, GColorBlack);
   graphics_context_set_stroke_width(ctx, MARK_W);
   graphics_draw_line(ctx, GPoint(c.x + sin * in / TRIG_MAX_RATIO, c.y - cos * in / TRIG_MAX_RATIO),
                      GPoint(c.x + sin * out / TRIG_MAX_RATIO, c.y - cos * out / TRIG_MAX_RATIO));
+}
+
+static GPoint pin_at(GPoint c, int32_t a, int r) {
+  return GPoint(c.x + sin_lookup(a) * r / TRIG_MAX_RATIO, c.y - cos_lookup(a) * r / TRIG_MAX_RATIO);
+}
+
+static bool clear_of_text(GPoint p, int half) {
+  int w = half + TEXT_CLEAR, h = BACK_R + TEXT_CLEAR;
+  return text_clear(GRect(p.x - w, p.y - h, 2 * w, 2 * h));
 }
 
 void pins_draw(GContext *ctx, GRect bounds, time_t now) {
@@ -126,18 +138,21 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
   for (int i = 0; i < n; i++) {
     const char *t = pins[i].text;
     int32_t a = ring_angle(pins[i].from);
-    int half = reach(t);
-    if (ring_apart(a, now_a, r) < half + NOW_PX) continue;
-    if (last_reach >= 0 && ring_apart(a, last, r) < last_reach + half + SPACE_PX) continue;
-    last = a;
-    last_reach = half;
+    int half = half_width(t);
     int32_t sin = sin_lookup(a), cos = cos_lookup(a);
-    int deep = half * (sin < 0 ? -sin : sin) / TRIG_MAX_RATIO; // its reach towards the centre
+    int deep = half * (sin < 0 ? -sin : sin) / TRIG_MAX_RATIO; // its reach towards the centre ...
+    int along = half * (cos < 0 ? -cos : cos) / TRIG_MAX_RATIO; // ... and along the ring: at the sides, only its height
+    if (along < BACK_R) along = BACK_R;
+    if (ring_apart(a, now_a, r) < along + NOW_PX) continue;
+    if (last_reach >= 0 && ring_apart(a, last, r) < last_reach + along + SPACE_PX) continue;
+    last = a;
+    last_reach = along;
     int at = inner - PIN_OFF - deep;
     if (at < PIN_DEEPEST) at = PIN_DEEPEST;
     if (at > r) at = r;
-    GPoint p = { c.x + sin * at / TRIG_MAX_RATIO, c.y - cos * at / TRIG_MAX_RATIO };
-    clear_mark(ctx, c, a, half * (cos < 0 ? -cos : cos) / TRIG_MAX_RATIO);
+    GPoint p = pin_at(c, a, at);
+    for (int out = 1; out <= OUT_MOST && !clear_of_text(p, half); out++) p = pin_at(c, a, at + out);
+    clear_mark(ctx, c, a, along);
     if (!is_pill(t)) {
       graphics_context_set_fill_color(ctx, GColorBlack);
       graphics_fill_circle(ctx, p, BACK_R);

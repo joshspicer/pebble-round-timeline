@@ -90,5 +90,7 @@ void dial_digits(GContext *ctx, GRect box, time_t now) {
   text_clock(now, clock, sizeof(clock));
   const DigitFont *f = digits_fit(box.size);
   GPoint c = grect_center_point(&box);
+  int w = digits_w("00:00", f); // the same whatever the time, so an icon doesn't shift with it
+  text_at(GRect(c.x - w / 2, c.y - f->height / 2, w, f->height));
   digits_draw(ctx, clock, f, GPoint(c.x - digits_w(clock, f) / 2, c.y - f->height / 2), hand_color());
 }

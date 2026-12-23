@@ -36,10 +36,11 @@ function pageScript(SECTIONS, S) {
     group.appendChild(rows);
     draw();
   }
-  var warns = {};
+  var warns = {}, means = {};
   function menu(group, s) {
     var row = el('label', 'row'), sel = el('select');
     label(row, s.name, s.sub);
+    means[s.id] = row.firstChild.appendChild(el('div', 'sub'));
     warns[s.id] = row.firstChild.appendChild(el('div', 'warn'));
     s.options.forEach(function (o) {
       var opt = el('option', '', o.name);
@@ -105,6 +106,7 @@ function pageScript(SECTIONS, S) {
     });
   }
   function shown() {
+    Object.keys(means).forEach(function (id) { means[id].textContent = option(all[id]).means || ''; });
     needy.forEach(function (n) { n.els.forEach(function (e) { e.style.display = on(n.s) ? '' : 'none'; }); });
     warnings();
   }

@@ -8,6 +8,11 @@ GFont text_title(void);   // the event's title
 
 // Width as the watch will draw it (graphics_text_layout_get_content_size): everything fits by measuring.
 int text_w(const char *s, GFont f);
+// Where text is on the face, so the ring's icons can keep clear of it: text_start as a draw begins, text_at for
+// each piece (text_in does), and whether a box is clear of them all.
+void text_start(void);
+void text_at(GRect r);
+bool text_clear(GRect r);
 // Text centred in r (text_small or text_title).
 void text_in(GContext *ctx, const char *s, GFont f, GRect r);
 // Cuts s to fit `room` in f, at a word boundary if it can, ending in "…".

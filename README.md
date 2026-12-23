@@ -32,7 +32,8 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   61.57(b)(1); off by default), rain or snow starting, events starting, the high and low of the hours
   the ring shows, and the airport's flight category changing ("IFR" in red where it turns IFR, "VFR" in
   green where it clears). A crosswind at your limit or over has how strong it gets ("18X") in the middle of its
-  stretch. Each can be turned off. Icons are spaced by their widths, and none sits by the now marker
+  stretch. Each can be turned off. Icons are spaced by their reach along the ring, and one that would touch the text
+  moves out over the ring's inside edge, and none sits by the now marker
   or in the ring's last hour, where the 12 hours come round to now again and an icon just behind the hand
   would read as now.
 - **Now** is where the hour hand points, marked by a bar in the accent colour with black either side, from the screen's
@@ -56,7 +57,8 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. A red second hand.
 - **Or big digits** (`src/c/digits.c`) between the date and the next event, in the hands' colour and the largest
-  number font that fits any time inside the ring. The marker still shows now, and the face redraws once a minute.
+  number font that fits any time inside the ring. The text round them is white, as they stand out by their size; round
+  the hands it's a quieter grey, unless "Bright at rest" is on. The marker still shows now, and the face redraws once a minute.
   With no event, the digits and the rows sit together in the middle.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
   to full brightness, the top row shows the temperature and the next sunrise or sunset (less what the bottom row has), the face names the
@@ -72,7 +74,7 @@ look and its Save are `settings_shell.js`, the same file as in
 
 - **Time:** hands or digits, their colour, bolder hands, and the second hand (always, in More Info, off).
 - **Ring:** the next 12 hours or the look-ahead (the next 6, tapering thinner), how many tracks and what
-  each shows, track guides, hour marks (every hour, quarters, none) and daylight colour. A track that repeats another
+  each shows (the page says what its colours mean), track guides, hour marks (every hour, quarters, none) and daylight colour. A track that repeats another
   (Daylight with Sky and rain, say) or one without the airport it needs is flagged on the page.
 - **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
   flight category changes and a crosswind over your limit (with an airport set).

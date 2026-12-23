@@ -92,11 +92,12 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
   bool lit = st->more || opt(OPT_BRIGHT);
-  GColor text = lit ? GColorWhite : GColorLightGray;
+  // Digits stand out by their size, so what's round them can be white too; hands need it quieter.
+  GColor text = lit || opt(OPT_TIME) == TIME_DIGITAL ? GColorWhite : GColorLightGray;
 
+  text_start();
   ring_draw(ctx, bounds, st->now, lit);
   dial_marks(ctx, bounds, st->now, lit);
-  pins_draw(ctx, bounds, st->now);
   Event e;
   bool busy = opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e);
   bool open = !busy && !st->obstructed; // the timeline peek would half cover an event or the bottom row
@@ -106,10 +107,10 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   GRect bottom = row_box(ROW_DY + below);
   rows_draw(ctx, st->now, st->more, row_box(down - ROW_DY), open ? &bottom : NULL, text);
   if (busy && !st->obstructed) event(ctx, st, e, text);
-  if (opt(OPT_TIME) == TIME_DIGITAL) {
-    dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);
-    return;
-  }
+  bool digital = opt(OPT_TIME) == TIME_DIGITAL;
+  if (digital) dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);
+  pins_draw(ctx, bounds, st->now); // clear of the text, so after it
+  if (digital) return;
   struct tm local = *localtime(&st->now);
   Seconds sec = opt(OPT_SECONDS);
   dial_hands(ctx, bounds, &local, sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && st->more));

@@ -10,7 +10,7 @@
 // `unless: [id, option]` hides it while choice `id` is at that option. A text setting is cleaned
 // by its `clean` (empty if it isn't valid). Settings in one `group` (the tracks, the rows) are warned on the page
 // when they repeat each other: the same option (unless it's `blank`), or one whose `covers` has the other's. An option that
-// `requires` [setting, words] is warned while that setting is empty.
+// `requires` [setting, words] is warned while that setting is empty, and what one `means` shows while it's picked.
 var page = require('./settings_page');
 var taf = require('./taf');
 
@@ -39,18 +39,27 @@ function text(id, name, sub, clean, extra) {
   return s;
 }
 
-// What a track can show (tracks.js KINDS).
-var KINDS = [['sky', 'Sky and rain', undefined, { covers: ['daylight', 'rain'] }], ['daylight', 'Daylight'],
-  ['rain', 'Rain and snow'], ['calendar', 'Calendar'], ['temperature', 'Temperature'], ['wind', 'Wind'],
-  ['clouds', 'Cloud cover'], ['uv', 'UV index'], ['air', 'Air quality'],
-  ['taf', 'METAR + TAF', undefined, { requires: ['airport', 'Set the airport below'] }],
-  ['crosswind', 'Crosswind', undefined, { requires: ['airport', 'Set the airport below'] }]];
-// What the top and bottom rows can show (src/c/rows.c).
+// What a track can show (tracks.js KINDS, which has the bands), and what its colours mean.
+var AIRPORT = ['airport', 'Set the airport below'];
+var KINDS = [
+  ['sky', 'Sky and rain', undefined, { covers: ['daylight', 'rain'],
+    means: 'Daylight in the colour below, twilight purple, rain blue, snow white' }],
+  ['daylight', 'Daylight', undefined, { means: 'In the colour below, twilight purple' }],
+  ['rain', 'Rain and snow', undefined, { means: 'Blue, brighter as it gets heavier. Snow is white.' }],
+  ['calendar', 'Calendar', undefined, { means: 'Now and next are bright, later events dim' }],
+  ['temperature', 'Temperature', undefined, { means: 'Blue below 50\u00b0F (10\u00b0C), yellow from 77\u00b0F (25\u00b0C), then orange and red' }],
+  ['wind', 'Wind', undefined, { means: 'White from 11 kt, yellow 21, orange 34, red 48' }],
+  ['clouds', 'Cloud cover', undefined, { means: 'Grey from scattered, white when overcast' }],
+  ['uv', 'UV index', undefined, { means: 'Yellow from 3, orange 6, red 8, violet 11' }],
+  ['air', 'Air quality', undefined, { means: 'US AQI: yellow from 51, orange 101, red 151, violet 201' }],
+  ['taf', 'METAR + TAF', undefined, { requires: AIRPORT, means: 'MVFR blue, IFR red, LIFR magenta. A thin stripe is only possible.' }],
+  ['crosswind', 'Crosswind', undefined, { requires: AIRPORT, means: 'Yellow from two thirds of your limit, red from it' }]];
+// What the top and bottom rows can show (src/c/rows.c), as they look there.
 var ROWS = [['day', 'SAT 19', undefined, { covers: ['date', 'month'] }], ['date', '19 DEC', undefined, { covers: ['month'] }],
   ['month', 'DEC 19'], ['day_utc', 'SAT 19 · 18:10Z', undefined, { covers: ['day', 'date', 'month', 'utc'] }],
-  ['utc', '18:10Z'], ['weather', 'Temperature and sun', undefined, { covers: ['temp', 'sun'] }], ['temp', 'Temperature'],
-  ['sun', 'Sunrise or sunset'], ['airport', 'Flight category', undefined, { requires: ['airport', 'Set the airport below'] }],
-  ['battery', 'Battery'], ['none', 'Nothing', undefined, { blank: true }]];
+  ['utc', '18:10Z'], ['weather', '43\u00b0 · SET 16:19', undefined, { covers: ['temp', 'sun'] }], ['temp', '43\u00b0'],
+  ['sun', 'SUNSET 16:19'], ['airport', 'KPAE MVFR', undefined, { requires: AIRPORT }],
+  ['battery', 'BATTERY 80%'], ['none', 'Nothing', undefined, { blank: true }]];
 var LIMITS = [5, 8, 10, 12, 15, 20, 25, 30]; // knots
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
@@ -72,7 +81,7 @@ var SECTIONS = [
       ['full', 'The next 12 hours', 'All the way round, from now'],
       ['ahead', 'Look-ahead', 'Only the next 6 hours, tapering as they get further away']]),
     choice('tracks', 'Tracks', [['one', '1'], ['two', '2'], ['three', '3'], ['four', '4']],
-      { def: 'two', sub: 'More make the dial inside a little smaller' }),
+      { def: 'two', sub: 'More make the dial a little smaller. A gap is nothing to note: VFR, calm, mild, dry.' }),
     trackSetting(0), trackSetting(1), trackSetting(2), trackSetting(3),
     toggle('guides', 'Track guides', 'A hairline where a track has nothing to show. Off, the others take its room.', true),
     choice('marks', 'Hour marks', [['all', 'Every hour'], ['quarters', '12, 3, 6 and 9'], ['none', 'None']]),
