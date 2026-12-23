@@ -5,7 +5,7 @@
 #include "text.h"
 
 // The dial inside the ring: a mark at each hour (longer at 12, 3, 6 and 9), the now marker (a bar where the hour
-// hand points, through every track to as deep as the marks, so its shape tells it apart when the backlight
+// hand points, through every track to a little inside the ring, so its shape tells it apart when the backlight
 // washes the colours out) and the hands, drawn last so
 // they sit over everything, as the settings say (options.h: marks, hand colour, bolder hands). Angles are
 // TRIG_MAX_ANGLE a turn from 12 o'clock, with sin_lookup/cos_lookup (pebble.h). The hands have black
@@ -14,7 +14,8 @@
 #define MARK_LEN 4
 #define MAJOR_LEN 9
 #define NOW_W 5
-#define NOW_IN 12        // how far the now marker reaches inside the ring
+#define NOW_IN 12        // how far the now marker reaches inside the ring ...
+#define NOW_IN_HANDS 6   // ... and with hands, which point at it: clear of the minute hand's tip as it passes
 #define NOW_CLEAR 10     // an hour mark closer to it than this, centre to centre, is left out
 // The hands' lengths with two tracks (ring_inner() 115); they scale with the dial.
 #define DESIGN_INNER 115
@@ -62,7 +63,8 @@ void dial_marks(GContext *ctx, GRect bounds, time_t now, bool lit) {
     graphics_context_set_stroke_width(ctx, major ? 3 : 2);
     graphics_draw_line(ctx, at(c, a, outer - (major ? MAJOR_LEN : MARK_LEN)), at(c, a, outer));
   }
-  hand(ctx, c, now_a, ring_inner() - NOW_IN, PBL_DISPLAY_WIDTH / 2 + NOW_W, NOW_W, ring_accent());
+  int in = opt(OPT_TIME) == TIME_ANALOG ? NOW_IN_HANDS : NOW_IN;
+  hand(ctx, c, now_a, ring_inner() - in, PBL_DISPLAY_WIDTH / 2 + NOW_W, NOW_W, ring_accent());
 }
 
 void dial_hands(GContext *ctx, GRect bounds, const struct tm *t, bool seconds) {

@@ -36,7 +36,7 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   or in the ring's last hour, where the 12 hours come round to now again and an icon just behind the hand
   would read as now.
 - **Now** is where the hour hand points, marked by a bar in the accent colour with black either side, from the screen's
-  edge through every track to a little inside the ring, where the 12 hours start and end. It takes the place of an
+  edge through every track to a little inside the ring (less with hands, clear of the minute hand), where the 12 hours start and end. It takes the place of an
   hour mark it would touch, so it reads by its shape when the backlight washes the colours out.
 - **Trips** (`src/pkjs/trips.js`, `src/c/trip.c`): an event whose title names airports ("Fly KPAE-KBOI",
   "SEA to BOI") has each code in the colour of its forecast flight category for then: where it leaves from,

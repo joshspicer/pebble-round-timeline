@@ -5,7 +5,7 @@
 #include <stdio.h>
 
 // The icons the phone sends (PINS, pkjs/pins.js has the codes), each drawn just inside the ring where the
-// hour hand will point when it happens, on a black disc that clears the hour marks under it:
+// hour hand will point when it happens, on black; an hour mark it would half cover goes:
 //   sunrise and sunset   half a sun on the horizon, yellow or orange
 //   rain, snow           a blue drop, a white flake
 //   an event             a white ring
@@ -18,7 +18,9 @@
 // round to now again, so an icon just behind the hand would read as now.
 #define PIN_IN 11        // the icons' centres, at least this far in from the ring's inner edge
 #define PIN_OFF 2        // a long label goes further in, to sit this far off the ring ...
-#define PIN_CLEAR 80     // ... but no closer to the dial's centre than this, clear of the big digits
+#define PIN_DEEPEST 104  // ... but its centre no closer to the dial's than this, clear of the text
+#define MARK_IN 14       // the hour marks (dial.c) end this far inside the ring, and are at most ...
+#define MARK_W 5         // ... this wide with a little room
 #define BACK_R 8         // the black disc behind each
 #define PILL_CLEAR 2     // and the black pill reaches this far above and below its text
 #define SPACE_PX 3       // icons at least this far apart, edge to edge
@@ -101,6 +103,18 @@ static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
                      GTextAlignmentCenter, NULL);
 }
 
+// Blacks out the hour mark nearest angle a if an icon there, reaching `along` px each way round the ring, touches it.
+static void clear_mark(GContext *ctx, GPoint c, int32_t a, int along) {
+  int32_t hour = TRIG_MAX_ANGLE * ((a * 12 + TRIG_MAX_ANGLE / 2) / TRIG_MAX_ANGLE) / 12;
+  int out = ring_inner() - 3, in = ring_inner() - MARK_IN;
+  if (ring_apart(a, hour, in) > (along > BACK_R ? along : BACK_R) + MARK_W / 2) return;
+  int32_t sin = sin_lookup(hour), cos = cos_lookup(hour);
+  graphics_context_set_stroke_color(ctx, GColorBlack);
+  graphics_context_set_stroke_width(ctx, MARK_W);
+  graphics_draw_line(ctx, GPoint(c.x + sin * in / TRIG_MAX_RATIO, c.y - cos * in / TRIG_MAX_RATIO),
+                     GPoint(c.x + sin * out / TRIG_MAX_RATIO, c.y - cos * out / TRIG_MAX_RATIO));
+}
+
 void pins_draw(GContext *ctx, GRect bounds, time_t now) {
   Span pins[MAX_PINS];
   time_t ahead = ring_ahead() < FULL - BEHIND ? ring_ahead() : FULL - BEHIND;
@@ -120,9 +134,10 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now) {
     int32_t sin = sin_lookup(a), cos = cos_lookup(a);
     int deep = half * (sin < 0 ? -sin : sin) / TRIG_MAX_RATIO; // its reach towards the centre
     int at = inner - PIN_OFF - deep;
-    if (at < PIN_CLEAR + deep) at = PIN_CLEAR + deep;
+    if (at < PIN_DEEPEST) at = PIN_DEEPEST;
     if (at > r) at = r;
     GPoint p = { c.x + sin * at / TRIG_MAX_RATIO, c.y - cos * at / TRIG_MAX_RATIO };
+    clear_mark(ctx, c, a, half * (cos < 0 ? -cos : cos) / TRIG_MAX_RATIO);
     if (!is_pill(t)) {
       graphics_context_set_fill_color(ctx, GColorBlack);
       graphics_fill_circle(ctx, p, BACK_R);

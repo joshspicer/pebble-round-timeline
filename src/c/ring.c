@@ -23,6 +23,7 @@
 #define TRACK_GAP 3      // black between tracks
 #define CUT_DEG 1        // the black cut where one event block meets the next
 #define SOON (15 * 60)   // the next event's block turns the accent colour this close
+#define UNDER_NOW (5 * 60) // the now marker covers about this long either side of now
 #define MAX_SPANS 16
 #define FADE_STEP (2 * 3600) // look-ahead: each this long thinner ...
 #define FADE_STEPS 3         // ... and gone after this many
@@ -111,13 +112,21 @@ static bool span_color(const char *text, int pair, bool lit, GColor *out) {
   return out->a != 0;
 }
 
+// Whether any of a track's spans can be seen: more than the now marker covers, either side of it.
+static bool shows(const Span *s, int n, time_t now) {
+  for (int k = 0; k < n; k++) {
+    if (s[k].to > now + UNDER_NOW && s[k].from < now + AHEAD - UNDER_NOW) return true;
+  }
+  return false;
+}
+
 // Track i, `inset` px in and `w` wide; false if it has nothing to show and gives up its room.
 static bool track(GContext *ctx, GRect b, time_t now, int i, int inset, int w, bool lit) {
   const CalendarColors *c = lit ? &kLit : &kRest;
   Span s[MAX_SPANS];
   int n = data_spans(SLOT_TRACK0 + i, now, now + ring_ahead(), s, MAX_SPANS);
   if (opt(OPT_GUIDES)) guide(ctx, b, now, inset, w);
-  else if (!n) return false;
+  else if (!shows(s, n, now)) return false;
   bool next_lit = false;
   for (int k = 0; k < n; k++) {
     GColor col;
