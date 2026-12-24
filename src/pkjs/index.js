@@ -45,18 +45,20 @@ function stored(name) { return parse(localStorage.getItem(name)) || {}; }
 
 // `url`'s answer, kept in localStorage under `name`; when one doesn't come (no signal, a server down) the
 // last kept for the same URL stands in for a day, so the ring keeps what it had rather than going blank.
-// With `fresh` (seconds), one kept less than that long ago is used without asking.
+// `done` gets the answer and when it was fetched. With `fresh` (seconds), one kept less than that long ago is
+// used without asking.
 function answer(name, url, done, fresh) {
   var had = parse(localStorage.getItem(name));
-  if (fresh && had && had.url === url && Date.now() / 1000 - had.at < fresh) { done(parse(had.text)); return; }
+  if (fresh && had && had.url === url && Date.now() / 1000 - had.at < fresh) { done(parse(had.text), had.at); return; }
   get(url, function (text) {
     var body = parse(text), now = Date.now() / 1000;
     if (body) {
       localStorage.setItem(name, JSON.stringify({ url: url, at: now, text: text }));
-      done(body);
+      done(body, now);
       return;
     }
-    done(had && had.url === url && now - had.at < KEPT_FOR ? parse(had.text) : null);
+    if (had && had.url === url && now - had.at < KEPT_FOR) done(parse(had.text), had.at);
+    else done(null);
   });
 }
 
@@ -150,7 +152,7 @@ function build(ctx, s) {
     TRIPS: schedule.encode(trips.lines(plans(ctx, s))),
     SUN: schedule.encode(ctx.sun),
     TEMP: ctx.current === undefined ? '' :
-      schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.now + TEMP_FOR, '']]),
+      schedule.encode([[0, pins.degrees(ctx.current, s.fahrenheit) + '°'], [ctx.fetched + TEMP_FOR, '']]),
     AIRPORT: config.row(s, 'airport') ? schedule.encode(taf.lines(ctx.airport || s.airport, ctx.taf, ctx.now)) : '',
     PINS: schedule.encode(pins.pins(ctx, { sun: s.pin_sun, night: s.pin_night, rain: s.pin_rain, events: s.pin_events, temp: s.pin_temp,
       flight: s.pin_flight, crosswind: s.pin_crosswind, fahrenheit: s.fahrenheit, hours: PIN_HOURS[s.ring] }))
@@ -228,18 +230,19 @@ function note(id, value, n) {
 function refresh() {
   var s = config.load(), kinds = config.trackKinds(s);
   if (sample()) { send(build(demo.context(Date.now() / 1000), s)); return; }
-  var got = {}, waiting = 1, away = trips.ids(planned(sources.list(), s, Date.now() / 1000));
+  var got = {}, fetched = {}, waiting = 1, away = trips.ids(planned(sources.list(), s, Date.now() / 1000));
   var settle = function () {
     if (--waiting) return;
     if (got.metar) note('airport', s.airport, found(got.metar, got.taf, across && got.details));
     last = context(Date.now() / 1000, got.weather, got.air, { metar: got.metar, taf: got.taf,
       details: got.details });
+    last.fetched = fetched.weather;
     last.reports = timelines(away, got.tripMetars, got.tripTafs);
     deliver(s);
   };
   var ask = function (name, url, fresh) {
     waiting++;
-    answer(name, url, function (b) { got[name] = b; settle(); }, fresh);
+    answer(name, url, function (b, at) { got[name] = b; fetched[name] = at; settle(); }, fresh);
   };
   var across = kinds.indexOf('crosswind') >= 0 || s.pin_crosswind;
   if (s.airport && across) ask('details', reportURL('airport', s.airport), RUNWAYS_FOR);

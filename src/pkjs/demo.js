@@ -46,7 +46,7 @@ function context(now) {
   var there = taf.timeline(null, { validTimeTo: from + 24 * 3600, fcsts: [
     { timeFrom: from, timeTo: from + 24 * 3600, visib: 2, clouds: ovc(700) }] });
   return {
-    now: now, airport: 'KPAE', taf: here, crosswinds: runways.timeline(paine, metar, report), sunsets: [at(now, 16.32)],
+    now: now, fetched: now, airport: 'KPAE', taf: here, crosswinds: runways.timeline(paine, metar, report), sunsets: [at(now, 16.32)],
     light: [0, 24].map(function (day) { return { start: at(now, day + 7.3), end: at(now, day + 16.9) }; }), reports: { KPAE: here, KBOI: there }, sun: sun.filter(function (e) { return e[0] > now; }),
     slots: slots, hourly: hourly, air: air, current: 6,
     events: [[now - 1200, 'Coffee with Sam', now + 1500], [now + 5 * 3600 + 1200, 'Fly KPAE-KBOI', now + 6 * 3600 + 3000],

@@ -1,4 +1,4 @@
-// node tests/units.test.js — Fahrenheit and Celsius, from the settings to what the watch gets, with the phone side
+// node tests/units.test.js — the temperature, in either unit, from the forecast to what the watch gets, with the phone side
 // (index.js) started afresh each time, as after a restart.
 var assert = require('assert');
 var kept = {}, sent, online, asked, on, passed = 0, failed = 0;
@@ -84,6 +84,25 @@ test('below zero, about zero and three figures', function () {
     save({ fahrenheit: false });
     assert.deepStrictEqual(shown(), c[3]);
   });
+});
+
+test('the temperature hides three hours after it was fetched, however late a kept forecast is used', function () {
+  var clock = Date.now, fetched = Math.floor(clock() / 1000), hides = function () { return +sent.TEMP.split('\n')[1].split('\t')[0]; };
+  var later = function (hours) { Date.now = function () { return (fetched + hours * 3600) * 1000; }; };
+  try {
+    later(0);
+    start(forecast(6.2, [6, 7]));
+    assert.strictEqual(hides(), fetched + 3 * 3600);
+    [2, 20].forEach(function (h) { // no network: from the refresh a restart brings, and one the watch asks for
+      later(h);
+      start(null);
+      assert.strictEqual(hides(), fetched + 3 * 3600);
+      on.appmessage({ payload: { REFRESH: 1 } });
+      assert.strictEqual(hides(), fetched + 3 * 3600);
+    });
+    start(forecast(8, [8, 9])); // back online
+    assert.strictEqual(hides(), fetched + 23 * 3600);
+  } finally { Date.now = clock; }
 });
 
 test('the settings page has both units, Fahrenheit first, and either is kept', function () {
