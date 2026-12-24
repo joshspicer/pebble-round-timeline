@@ -119,7 +119,7 @@ var SECTIONS = [
     text('airport', 'Airport', 'ICAO code, such as KPAE', taf.airport, { phone: true, placeholder: 'ICAO' }),
     choice('limit', 'Your crosswind limit', LIMITS.map(function (k) { return [k + '_kt', k + ' kt']; }), { phone: true,
       def: '15_kt', sub: 'The crosswind track turns red from it, gusts included' }),
-    toggle('fahrenheit', 'Fahrenheit', 'Off for Celsius', true, { phone: true }),
+    choice('fahrenheit', 'Temperature', [[true, 'Fahrenheit'], [false, 'Celsius']], { phone: true }),
     choice('rain', 'Rain on the ring', [['any', 'Any'], ['steady', 'Steady']],
       { phone: true, sub: 'Steady leaves out drizzle' }),
     choice('update', 'Updates', [['30_min', 'Every 30 min'], ['15_min', 'Every 15 min'], ['1_h', 'Hourly'],

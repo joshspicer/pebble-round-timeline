@@ -48,7 +48,7 @@ function pageScript(SECTIONS, S) {
       sel.appendChild(opt);
     });
     sel.value = v[s.id];
-    sel.onchange = function () { v[s.id] = sel.value; };
+    sel.onchange = function () { v[s.id] = s.options[sel.selectedIndex].id; }; // an id needn't be text
     row.appendChild(sel);
     group.appendChild(row);
   }

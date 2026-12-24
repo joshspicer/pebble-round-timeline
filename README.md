@@ -83,7 +83,7 @@ look and its Save are `settings_shell.js`, the same file as in
   either alone, or hidden), whether airports in its title show their forecast, and bright at rest.
 - **More Info:** two flicks, three or off, and how long it lasts.
 - **Buzz:** before an event, when a trip's forecast gets worse, on the hour, when the phone disconnects. None of them in Quiet Time.
-- **Weather:** the airport for the METAR + TAF and crosswind tracks, your crosswind limit, Fahrenheit, how much rain
+- **Weather:** the airport for the METAR + TAF and crosswind tracks, your crosswind limit, Fahrenheit or Celsius, how much rain
   shows, and how often the watch asks for updates. Once the phone has fetched the airport's reports, the page names
   it under the field and says whether it has a TAF (some airports issue only METARs) and runway headings, or that
   nothing came for that code.
