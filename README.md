@@ -61,8 +61,9 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   number font that fits any time inside the ring. The text round them is white, as they stand out by their size; round
   the hands it's a quieter grey, unless "Bright at rest" is on. The marker still shows now, and the face redraws once a minute.
   With no event, the digits and the rows sit together in the middle.
-- **Status icons** (`src/c/icons.c`, off by default) sit above the top row, each only when it asks for attention, most
-  important first: phone disconnected, low watch battery, Quiet Time, an alarm within a day, and the watch charging.
+- **Status icons** (`src/c/icons.c`) sit above the top row, each only when it asks for attention, most
+  important first: phone disconnected, low watch battery, Quiet Time, an alarm within a day, and the watch charging. Unless the
+  settings say all or none, only the first two show: the ones that mean something's wrong.
   When more show than fit, the last ones give way. `icons.c` and `icons.h`, which also draw the sun on the ring, are
   the same files as in [Pilot Briefing GMT](https://github.com/joshspicer/pebble-round-pilot-gmt): change one, copy it to the other.
 - **More Info:** two wrist flicks (the first lights the screen, as the OS does). The ring and text come up
@@ -85,7 +86,7 @@ look and its Save are `settings_shell.js`, the same file as in
   flight category changes and a crosswind over your limit (with an airport set).
 - **Text:** the top and bottom rows, the next event's line (time and countdown,
   either alone, or hidden), whether airports in its title show their forecast, and bright at rest.
-- **Status icons:** on or off.
+- **Status icons:** only problems (a low watch battery, a disconnected phone), all, or off.
 - **More Info:** two flicks, three or off, and how long it lasts.
 - **Buzz:** before an event, when a trip's forecast gets worse, on the hour, when the phone disconnects. None of them in Quiet Time.
 - **Weather:** the airport for the METAR + TAF and crosswind tracks, your crosswind limit, Fahrenheit or Celsius, how much rain

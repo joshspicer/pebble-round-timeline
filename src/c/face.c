@@ -96,6 +96,7 @@ static void event(GContext *ctx, const FaceState *st, Event e, GColor color) {
 static void icons(GContext *ctx, time_t now, GRect top_row, GColor color) {
   int counts[ICON_COUNT] = { 0 };
   icons_watch(now, counts);
+  if (opt(OPT_ICONS) == ICONS_PROBLEMS) counts[ICON_QUIET] = counts[ICON_ALARM] = counts[ICON_CHARGING] = 0;
   int y = grect_center_point(&top_row).y - (opt(OPT_TOP) == ROW_NONE ? 0 : ICONS_UP);
   GRect box = wide_box(y - PBL_DISPLAY_HEIGHT / 2, ICONS_H);
   text_at(icons_draw(ctx, GPoint(PBL_DISPLAY_WIDTH / 2, box.origin.y), box.size.w, color, counts)); // the ring's icons keep clear
@@ -124,7 +125,7 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   // Rows either side of digits are as far from them.
   int below = digital ? down + 2 * TIME_DY : 0;
   GRect top = row_box(down - ROW_DY), bottom = row_box(ROW_DY + below);
-  if (opt(OPT_ICONS)) icons(ctx, st->now, top, text);
+  if (opt(OPT_ICONS) != ICONS_OFF) icons(ctx, st->now, top, text);
   rows_draw(ctx, st->now, st->more, top, open ? &bottom : NULL, text);
   if (busy && !covered) event(ctx, st, e, text);
   if (digital) dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);

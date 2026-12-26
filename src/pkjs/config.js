@@ -103,7 +103,10 @@ var SECTIONS = [
       true, { phone: true }),
     toggle('bright', 'Bright at rest', 'Easier to read with the light off, but the time stands out less')] },
   { title: 'Status icons', settings: [
-    toggle('icons', 'Above the top row', 'Watch battery low, phone disconnected, Quiet Time, alarm, charging')] },
+    choice('icons', 'Above the top row', [
+      ['problems', 'Problems only', undefined, { means: 'Watch battery low, phone disconnected' }],
+      ['all', 'All', undefined, { means: 'Watch battery low, phone disconnected, Quiet Time, alarm, charging' }],
+      ['off', 'Off']])] },
   { title: 'More Info', settings: [
     choice('gesture', '', [
       ['two_flicks', 'Two wrist flicks', 'The first lights the screen; flick again right after'],
