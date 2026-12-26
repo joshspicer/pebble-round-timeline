@@ -1,6 +1,7 @@
 #include "face.h"
 #include "data.h"
 #include "dial.h"
+#include "icons.h"
 #include "options.h"
 #include "pins.h"
 #include "ring.h"
@@ -22,6 +23,7 @@ _Static_assert(PBL_DISPLAY_WIDTH == 260 && PBL_DISPLAY_HEIGHT == 260, "layout is
 #define DESIGN_INNER 115 // ring_inner() with two tracks: the offsets below are for it, and scale with it
 #define ROW_DY 54        // each line's centre, px below the dial's centre (the top row's, above), and its height
 #define ROW_H 24
+#define ICONS_UP 20      // the status icons' centre, px above the top row's (or in its place, if that's set to nothing)
 #define ROW_CLEAR 3      // and the rows this much further in than the other lines, clear of the ring's labels
 #define TIME_DY (-8)
 #define TIME_H 42
@@ -43,13 +45,16 @@ static int isqrt(int n) {
   return r;
 }
 
-// The box of a line `dy` (at two tracks) below the centre, `h` high, as wide as fits.
-static GRect line_box(int dy, int h) {
-  int c = PBL_DISPLAY_WIDTH / 2, inner = ring_inner(), y = dy * inner / DESIGN_INNER;
-  int r = inner - TEXT_IN, edge = (y < 0 ? -y : y) + h / 2;
+// A box `y` px below the centre, `h` high, as wide as fits.
+static GRect wide_box(int y, int h) {
+  int c = PBL_DISPLAY_WIDTH / 2;
+  int r = ring_inner() - TEXT_IN, edge = (y < 0 ? -y : y) + h / 2;
   int half = r > edge ? isqrt(r * r - edge * edge) : 0;
   return GRect(c - half, c + y - h / 2, 2 * half, h);
 }
+
+// A line's, `dy` as it is at two tracks.
+static GRect line_box(int dy, int h) { return wide_box(dy * ring_inner() / DESIGN_INNER, h); }
 
 static GRect row_box(int dy) { return grect_inset(line_box(dy, ROW_H), GEdgeInsets(0, ROW_CLEAR)); }
 
@@ -87,6 +92,15 @@ static void event(GContext *ctx, const FaceState *st, Event e, GColor color) {
   if (!airports) trip_title(ctx, &e, title_box, color);
 }
 
+// The status icons the watch knows itself, above the top row.
+static void icons(GContext *ctx, time_t now, GRect top_row, GColor color) {
+  int counts[ICON_COUNT] = { 0 };
+  icons_watch(now, counts);
+  int y = grect_center_point(&top_row).y - (opt(OPT_TOP) == ROW_NONE ? 0 : ICONS_UP);
+  GRect box = wide_box(y - PBL_DISPLAY_HEIGHT / 2, ICONS_H);
+  text_at(icons_draw(ctx, GPoint(PBL_DISPLAY_WIDTH / 2, box.origin.y), box.size.w, color, counts)); // the ring's icons keep clear
+}
+
 void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, bounds, 0, GCornerNone);
@@ -109,8 +123,9 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
   int down = open ? lower() : 0;
   // Rows either side of digits are as far from them.
   int below = digital ? down + 2 * TIME_DY : 0;
-  GRect bottom = row_box(ROW_DY + below);
-  rows_draw(ctx, st->now, st->more, row_box(down - ROW_DY), open ? &bottom : NULL, text);
+  GRect top = row_box(down - ROW_DY), bottom = row_box(ROW_DY + below);
+  if (opt(OPT_ICONS)) icons(ctx, st->now, top, text);
+  rows_draw(ctx, st->now, st->more, top, open ? &bottom : NULL, text);
   if (busy && !covered) event(ctx, st, e, text);
   if (digital) dial_digits(ctx, line_box(TIME_DY + down, TIME_H), st->now);
   pins_draw(ctx, bounds, st->now, st->open); // clear of the text, so after it

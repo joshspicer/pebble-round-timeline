@@ -136,9 +136,12 @@ static void inbox(DictionaryIterator *iter, void *ctx) {
 }
 
 static void connection(bool connected) {
+  redraw();
   if (connected) ask_phone();
   else if (opt(OPT_DISCONNECT)) buzz(vibes_long_pulse);
 }
+
+static void battery(BatteryChargeState state) { redraw(); }
 
 static void unobstructed_done(void *ctx) { redraw(); }
 
@@ -166,6 +169,7 @@ static void init(void) {
   options_load();
   subscribe();
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = connection });
+  battery_state_service_subscribe(battery);
   unobstructed_area_service_subscribe((UnobstructedAreaHandlers){ .did_change = unobstructed_done }, NULL);
   // The JS side sends everything when it starts (its "ready" event), so the face doesn't ask here.
   s_last_ask = time(NULL);
@@ -175,6 +179,7 @@ static void deinit(void) {
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
   connection_service_unsubscribe();
+  battery_state_service_unsubscribe();
   unobstructed_area_service_unsubscribe();
   window_destroy(s_window);
 }

@@ -6,7 +6,7 @@
 // it). A choice's value is its index in the page's list.
 typedef enum {
   OPT_TIME, OPT_HANDS, OPT_BOLD, OPT_SECONDS, OPT_RING, OPT_TRACKS, OPT_GUIDES, OPT_MARKS, OPT_THEME,
-  OPT_TOP, OPT_BOTTOM, OPT_EVENT, OPT_BRIGHT, OPT_GESTURE, OPT_MORE_FOR, OPT_ALERT, OPT_CHIME, OPT_DISCONNECT, OPT_UPDATE, OPT_COUNT
+  OPT_TOP, OPT_BOTTOM, OPT_EVENT, OPT_BRIGHT, OPT_ICONS, OPT_GESTURE, OPT_MORE_FOR, OPT_ALERT, OPT_CHIME, OPT_DISCONNECT, OPT_UPDATE, OPT_COUNT
 } OptField;
 
 typedef enum { RING_FULL, RING_AHEAD } Ring;
@@ -26,7 +26,7 @@ typedef enum { ALERT_OFF, ALERT_AT_START, ALERT_5_MIN, ALERT_15_MIN } Alert;
 typedef enum { UPDATE_30_MIN, UPDATE_15_MIN, UPDATE_1_H, UPDATE_2_H } Update;
 
 // Every setting at its default, as OPTIONS has them: a character each, '0' plus its value (the test checks this too).
-#define OPT_DEFAULT "0000011000:00000000"
+#define OPT_DEFAULT "0000011000:000000000"
 
 // Loads the saved settings (or the defaults).
 void options_load(void);

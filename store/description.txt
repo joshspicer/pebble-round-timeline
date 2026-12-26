@@ -12,6 +12,6 @@ Choose 1 to 4 tracks and what each shows: sky and rain, daylight, rain and snow,
 
 White hands with black keylines read even with the backlight off, or switch to big digits in the middle for a quicker glance. Flick your wrist twice for More Info (the first flick lights the screen, as usual): the ring brightens, the temperature and the next sunrise or sunset come up, and the face names the event after next, or spells out your trip's forecasts.
 
-Make it yours in the settings: a look-ahead ring of just the next 6 hours, daylight in amber, green or rose, bright at rest for reading without the backlight, bolder or coloured hands, track guides, hour marks, the date's format, the second hand, the gesture, and buzzes before events, on the hour or when your phone disconnects (never in Quiet Time).
+Make it yours in the settings: a look-ahead ring of just the next 6 hours, daylight in amber, green or rose, bright at rest for reading without the backlight, bolder or coloured hands, track guides, hour marks, the date's format, status icons (a low battery, a disconnected phone), the second hand, the gesture, and buzzes before events, on the hour or when your phone disconnects (never in Quiet Time).
 
 The weather and air quality come from Open-Meteo for where you are, and TAFs from aviationweather.gov; events from your phone's calendar (Pebble app 2.0 or later, with the Calendar permission). The ring keeps moving with the phone away or out of signal.

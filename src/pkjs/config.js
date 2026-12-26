@@ -102,6 +102,8 @@ var SECTIONS = [
     toggle('trips', 'Airports in the title', 'KPAE-KBOI in the colours of their forecasts. Only the codes leave the phone.',
       true, { phone: true }),
     toggle('bright', 'Bright at rest', 'Easier to read with the light off, but the time stands out less')] },
+  { title: 'Status icons', settings: [
+    toggle('icons', 'Above the top row', 'Watch battery low, phone disconnected, Quiet Time, alarm, charging')] },
   { title: 'More Info', settings: [
     choice('gesture', '', [
       ['two_flicks', 'Two wrist flicks', 'The first lights the screen; flick again right after'],

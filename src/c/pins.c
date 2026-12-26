@@ -1,5 +1,6 @@
 #include "pins.h"
 #include "data.h"
+#include "icons.h"
 #include "ring.h"
 #include "text.h"
 #include "trip.h"
@@ -7,7 +8,7 @@
 
 // The icons the phone sends (PINS, pkjs/pins.js has the codes), each drawn just inside the ring where the
 // hour hand will point when it happens, on black; an hour mark it would half cover goes:
-//   sunrise and sunset   half a sun on the horizon, yellow or orange
+//   sunrise and sunset   half a sun on the horizon under an arrow up or down, yellow or orange
 //   rain, snow           a blue drop, a white flake
 //   an event             a white ring
 //   night landings count a crescent moon
@@ -35,16 +36,6 @@
 static GFont s_font;
 
 void pins_init(void) { s_font = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD); }
-
-static void sun(GContext *ctx, GPoint p, GColor color) {
-  graphics_context_set_fill_color(ctx, color);
-  graphics_fill_circle(ctx, GPoint(p.x, p.y + 2), 5);
-  graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(p.x - 6, p.y + 3, 13, 6), 0, GCornerNone);
-  graphics_context_set_stroke_color(ctx, color);
-  graphics_context_set_stroke_width(ctx, 1);
-  graphics_draw_line(ctx, GPoint(p.x - 6, p.y + 4), GPoint(p.x + 6, p.y + 4));
-}
 
 static void drop(GContext *ctx, GPoint p) {
   graphics_context_set_fill_color(ctx, GColorPictonBlue);
@@ -159,8 +150,8 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now, int open) {
       graphics_fill_circle(ctx, p, BACK_R);
     }
     switch (t[0]) {
-      case 'R': sun(ctx, p, GColorIcterine); break;
-      case 'S': sun(ctx, p, GColorChromeYellow); break;
+      case 'R': icons_sun(ctx, GPoint(p.x - 6, p.y - 5), true, GColorIcterine); break;
+      case 'S': icons_sun(ctx, GPoint(p.x - 6, p.y - 5), false, GColorChromeYellow); break;
       case 'D': drop(ctx, p); break;
       case 'F': flake(ctx, p); break;
       case 'E': ring_icon(ctx, p); break;
