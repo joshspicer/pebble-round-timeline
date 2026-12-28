@@ -4,7 +4,7 @@ The hour hand points at now, and the ring runs from there round to the same plac
 
 - The sky, outside: daylight from sunrise to sunset, twilight either side, with rain and snow cut into it when they're on the way.
 - Your calendar, inside it: each event as a block for its length. What's under way and what's next are lit, and the next one turns amber in its last 15 minutes.
-- In the middle: the date, and your next event with a countdown ("14:12 in 5h 20m").
+- In the middle: the date, and your next event with a countdown ("14:12 in 5h 20m"). While both hands point down, the event moves above them.
 - Flying? Put the airports in the event ("Fly KPAE-KBOI") and each code takes the colour of its forecast flight category for that time. It can buzz if the forecast gets worse. Set your own crosswind limit, and the ring shows when your airport's runway is over it, and how strong it gets.
 - Icons at the spot, just inside the ring: sunrise and sunset, rain or snow starting, the day's high and low, where an airport's flight category changes (IFR, VFR again), and (if you like) your events and when landings start to count for night currency.
 
