@@ -152,6 +152,18 @@ jobs:
             --screenshots screenshots/gabbro_*.png --replace-screenshots \
             --release-notes "https://github.com/$GH_REPO/releases/tag/v$VERSION" < /dev/null
 
+      - name: Update the listing's description
+        if: steps.new.outputs.new == 'true'
+        # pebble publish only writes that for a new listing. The version is out by now, so a refusal is a warning and it still gets its tag.
+        run: |
+          PEBBLE_FIREBASE_ID_TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://appstore-api.repebble.com" | jq -r .value)
+          echo "::add-mask::$PEBBLE_FIREBASE_ID_TOKEN"
+          export PEBBLE_FIREBASE_ID_TOKEN
+          pebble app-update --uuid "$(unzip -p pebble-round-timeline.pbw appinfo.json | jq -r '.uuid | ascii_downcase')" \
+            --description "$(cat store/description.txt)" < /dev/null ||
+            echo "::warning::The store kept its old description: run pebble app-update with store/description.txt, signed in."
+
       - name: Tag it with a GitHub release
         if: steps.new.outputs.new == 'true'
         run: |

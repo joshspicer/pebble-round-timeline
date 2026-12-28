@@ -15,6 +15,7 @@
 //   high, low            the temperature, yellow or ice blue
 //   a crosswind          "18X", red: over the settings' limit, and how strong it gets
 //   a flight category    its name, in aviationweather.gov's colours (VFR green, MVFR blue, IFR red, LIFR magenta)
+// All the black goes down first, so one's never cuts into the next one.
 // They keep upright, so they read at a glance. One that would touch the last (by their reach along the ring) or the now
 // marker is left out, and so is any in the ring's last hour: there the 12 hours come
 // round to now again, so an icon just behind the hand would read as now. One that would touch the text moves out.
@@ -85,16 +86,39 @@ static int half_width(const char *t) {
   return is_pill(t) ? pill_size(t, text, sizeof(text)).w / 2 : BACK_R;
 }
 
-// The text on a black pill.
 static void pill(GContext *ctx, GPoint p, const char *t, GColor color) {
   char text[8];
   GSize size = pill_size(t, text, sizeof(text));
-  GRect box = GRect(p.x - size.w / 2, p.y - 8, size.w, 16);
-  graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, grect_inset(box, GEdgeInsets(-PILL_CLEAR, 0)), 4, GCornersAll);
   graphics_context_set_text_color(ctx, color);
-  graphics_draw_text(ctx, text, s_font, GRect(box.origin.x, p.y - 13, box.size.w, 22), GTextOverflowModeFill,
+  graphics_draw_text(ctx, text, s_font, GRect(p.x - size.w / 2, p.y - 13, size.w, 22), GTextOverflowModeFill,
                      GTextAlignmentCenter, NULL);
+}
+
+// The black behind one.
+static void back(GContext *ctx, GPoint p, const char *t) {
+  char text[8];
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  if (is_pill(t)) {
+    GSize size = pill_size(t, text, sizeof(text));
+    GRect box = GRect(p.x - size.w / 2, p.y - size.h / 2, size.w, size.h);
+    graphics_fill_rect(ctx, grect_inset(box, GEdgeInsets(-PILL_CLEAR, 0)), 4, GCornersAll);
+  } else graphics_fill_circle(ctx, p, BACK_R);
+}
+
+static void pin(GContext *ctx, GPoint p, const char *t) {
+  switch (t[0]) {
+    case 'R': icons_sun(ctx, GPoint(p.x - 6, p.y - 5), true, GColorIcterine); break;
+    case 'S': icons_sun(ctx, GPoint(p.x - 6, p.y - 5), false, GColorChromeYellow); break;
+    case 'D': drop(ctx, p); break;
+    case 'F': flake(ctx, p); break;
+    case 'E': ring_icon(ctx, p); break;
+    case 'N': moon(ctx, p); break;
+    case 'X': pill(ctx, p, t, GColorRed); break;
+    case 'H': pill(ctx, p, t, GColorChromeYellow); break;
+    case 'L': pill(ctx, p, t, GColorCeleste); break;
+    case 'C': pill(ctx, p, t, trip_color(t + 1)); break;
+    default: break;
+  }
 }
 
 // Blacks out the hour mark nearest angle a if an icon there, reaching `along` px each way round the ring, touches it.
@@ -125,7 +149,9 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now, int open) {
   GPoint c = grect_center_point(&bounds);
   int inner = ring_inner(), r = inner - PIN_IN;
   int32_t now_a = ring_angle(now), last = 0;
-  int last_reach = -1; // none drawn yet
+  int last_reach = -1; // none placed yet
+  struct { GPoint at; const char *text; } placed[MAX_PINS];
+  int count = 0;
   for (int i = 0; i < n; i++) {
     const char *t = pins[i].text;
     int32_t a = ring_angle(pins[i].from);
@@ -145,22 +171,9 @@ void pins_draw(GContext *ctx, GRect bounds, time_t now, int open) {
     for (int out = 1; out <= OUT_MOST && !clear_of_text(p, half); out++) p = pin_at(c, a, at + out);
     if (p.y + BACK_R > open) continue; // whole, or not at all
     clear_mark(ctx, c, a, along);
-    if (!is_pill(t)) {
-      graphics_context_set_fill_color(ctx, GColorBlack);
-      graphics_fill_circle(ctx, p, BACK_R);
-    }
-    switch (t[0]) {
-      case 'R': icons_sun(ctx, GPoint(p.x - 6, p.y - 5), true, GColorIcterine); break;
-      case 'S': icons_sun(ctx, GPoint(p.x - 6, p.y - 5), false, GColorChromeYellow); break;
-      case 'D': drop(ctx, p); break;
-      case 'F': flake(ctx, p); break;
-      case 'E': ring_icon(ctx, p); break;
-      case 'N': moon(ctx, p); break;
-      case 'X': pill(ctx, p, t, GColorRed); break;
-      case 'H': pill(ctx, p, t, GColorChromeYellow); break;
-      case 'L': pill(ctx, p, t, GColorCeleste); break;
-      case 'C': pill(ctx, p, t, trip_color(t + 1)); break;
-      default: break;
-    }
+    back(ctx, p, t);
+    placed[count].at = p;
+    placed[count++].text = t;
   }
+  for (int i = 0; i < count; i++) pin(ctx, placed[i].at, placed[i].text);
 }
