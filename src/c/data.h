@@ -5,7 +5,7 @@
 
 // One slot per message key (data.c slot_key): the tracks are TRACK0..TRACK3, outside in.
 #define TRACKS 4
-typedef enum { SLOT_EVENTS, SLOT_TRIPS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_AIRPORT, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
+typedef enum { SLOT_EVENTS, SLOT_TRIPS, SLOT_SUN, SLOT_TEMP, SLOT_PINS, SLOT_AIRPORT, SLOT_PICKS, SLOT_TRACK0, SLOT_COUNT = SLOT_TRACK0 + TRACKS } Slot;
 
 // PERSIST_STRING_MAX_LENGTH is 256 (pebble.h), so every value fits one persist key; the phone keeps
 // each message value under that (pkjs/schedule.js `encode`).
@@ -19,6 +19,9 @@ bool data_receive(DictionaryIterator *iter);
 
 // A schedule's text at `now`: the last "unix\ttext" line whose time has come ("" = nothing to show).
 void data_pill(Slot slot, time_t now, char *out, size_t size);
+
+// A slot's value as sent: SLOT_PICKS (picks.h).
+const char *data_text(Slot slot);
 
 // The next calendar event within EVENT_AHEAD, or (skip 1) the one after if it's within it too.
 #define EVENT_AHEAD (12 * 3600)

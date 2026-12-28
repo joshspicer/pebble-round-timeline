@@ -17,7 +17,8 @@ typedef enum { TIME_ANALOG, TIME_DIGITAL } TimeStyle;
 typedef enum { MARKS_ALL, MARKS_QUARTERS, MARKS_NONE } Marks;
 typedef enum { SECONDS_ALWAYS, SECONDS_MORE, SECONDS_OFF } Seconds;
 typedef enum {
-  ROW_DAY, ROW_DATE, ROW_MONTH, ROW_DAY_UTC, ROW_UTC, ROW_WEATHER, ROW_TEMP, ROW_SUN, ROW_AIRPORT, ROW_BATTERY, ROW_NONE
+  ROW_DAY, ROW_DATE, ROW_MONTH, ROW_DAY_UTC, ROW_UTC, ROW_WEATHER, ROW_TEMP, ROW_SUN, ROW_AIRPORT, ROW_BATTERY, ROW_NONE,
+  ROW_PICKS, ROW_AUTO // the wearer's complications, and one that chooses for itself (rows.c)
 } Row; // the top and the bottom row
 typedef enum { EVENT_BOTH, EVENT_TIME, EVENT_COUNTDOWN, EVENT_OFF } EventLine;
 typedef enum { ICONS_PROBLEMS, ICONS_ALL, ICONS_OFF } StatusIcons;

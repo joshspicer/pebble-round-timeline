@@ -54,6 +54,10 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   24-hour), the two together ("SAT 19 · 18:10Z"), the temperature, the next sunrise or sunset, the airport's flight
   category now ("KPAE MVFR"), the battery, or nothing. When it's another day in UTC the row says so: "SAT 19 · SUN 02:10Z",
   or "02:10Z+1" where there's less room.
+- **A row can show your own complications**, from any plugin, in the order you picked them in the Pebble app (Settings,
+  Plugins, Complications), or choose for itself: flashcards if any are due, or else what you say, less what the other row has.
+  `src/pkjs/picks.js`, `src/c/picks.c` and `clock.c`, and their test, are the same files as in
+  [Pilot Briefing GMT](https://github.com/joshspicer/pebble-round-pilot-gmt): change one, copy it to the other.
 - **White hands with black keylines** (`src/c/dial.c`): on the reflective screen, white reads brightest
   with the backlight off, and the ring's colours stay the ring's. They pass behind the text and the ring's labels, which
   have a black outline, so a hand never hides a letter (MVFR can't look like VFR). A red second hand.
@@ -84,7 +88,7 @@ look and its Save are `settings_shell.js`, the same file as in
   (Daylight with Sky and rain, say) or one without the airport it needs is flagged on the page.
 - **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
   flight category changes and a crosswind over your limit (with an airport set).
-- **Text:** the top and bottom rows, the next event's line (time and countdown,
+- **Text:** the top and bottom rows (and what an Automatic one shows otherwise), the next event's line (time and countdown,
   either alone, or hidden), whether airports in its title show their forecast, and bright at rest.
 - **Status icons:** only problems (a low watch battery, a disconnected phone), all, or off.
 - **More Info:** two flicks, three or off, and how long it lasts.
@@ -117,6 +121,7 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | `TEMP` | the temperature, `0\t43°`, then `fetched+3h\t` so an old one disappears |
 | `AIRPORT` | the airport and its flight category from each change on, `unix\tKPAE MVFR`, while a row shows it |
 | `OPTIONS` | the watch's settings (above) |
+| `PICKS` | only while a spot shows them, tabs between: until when the wearer's complications stand; until when the flashcards due do, and how many; the format of the date and UTC if a plugin has one (`src/c/clock.h`); how spots that choose for themselves do, a character for each row: '0' plus the `Row` they show otherwise; then each spot's complication. One that's a time comes as `\1` and unix seconds, one of a clock's as `\2` and its format, and the watch writes them |
 | `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
 
 Sources:

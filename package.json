@@ -1,14 +1,14 @@
 {
   "name": "pebble-round-timeline",
   "author": "Josh Spicer",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "keywords": [
     "pebble-app"
   ],
   "private": true,
   "dependencies": {},
   "scripts": {
-    "test": "node tests/schedule.test.js && node tests/trips.test.js && node tests/runways.test.js && node tests/units.test.js"
+    "test": "node tests/schedule.test.js && node tests/trips.test.js && node tests/runways.test.js && node tests/units.test.js && node tests/picks.test.js"
   },
   "pebble": {
     "displayName": "Round Timeline",
@@ -38,7 +38,8 @@
       "REFRESH",
       "TRIPS",
       "WORSE",
-      "AIRPORT"
+      "AIRPORT",
+      "PICKS"
     ],
     "resources": {
       "media": []

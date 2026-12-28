@@ -11,6 +11,7 @@ static uint32_t slot_key(Slot s) {
     case SLOT_TEMP: return MESSAGE_KEY_TEMP;
     case SLOT_PINS: return MESSAGE_KEY_PINS;
     case SLOT_AIRPORT: return MESSAGE_KEY_AIRPORT;
+    case SLOT_PICKS: return MESSAGE_KEY_PICKS;
     default: { // the track keys are in a row (package.json)
       static const uint32_t *const kTracks[] = { &MESSAGE_KEY_TRACK0, &MESSAGE_KEY_TRACK1, &MESSAGE_KEY_TRACK2,
                                                  &MESSAGE_KEY_TRACK3 };
@@ -56,6 +57,8 @@ static void each_line(const char *s, LineFn fn, void *ctx) {
     s = *end ? end + 1 : end;
   }
 }
+
+const char *data_text(Slot slot) { return s_slots[slot]; }
 
 typedef struct { time_t now; char *out; size_t size; } PillCtx;
 

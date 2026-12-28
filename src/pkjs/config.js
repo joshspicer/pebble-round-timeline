@@ -59,7 +59,15 @@ var ROWS = [['day', 'SAT 19', undefined, { covers: ['date', 'month'] }], ['date'
   ['month', 'DEC 19'], ['day_utc', 'SAT 19 · 18:10Z', undefined, { covers: ['day', 'date', 'month', 'utc'] }],
   ['utc', '18:10Z'], ['weather', '43\u00b0 · SET 16:19', undefined, { covers: ['temp', 'sun'] }], ['temp', '43\u00b0'],
   ['sun', 'SUNSET 16:19'], ['airport', 'KPAE MVFR', undefined, { requires: AIRPORT }],
-  ['battery', 'BATTERY 80%'], ['none', 'Nothing', undefined, { blank: true }]];
+  ['battery', 'BATTERY 80%'], ['none', 'Nothing', undefined, { blank: true }],
+  ['picks', 'My picks', undefined, { blank: true, means: 'Chosen in the Pebble app: Settings, Plugins, Complications' }],
+  ['auto', 'Automatic', undefined, { blank: true, means: 'Flashcards if any are due, or else:' }]];
+var AUTO = ROWS.length - 1;
+var EVERY = { '15_min': 900, '30_min': 1800, '1_h': 3600, '2_h': 7200 }; // the updates setting, in seconds
+// What a row that chooses for itself shows otherwise.
+function otherwise(row) {
+  return choice(row + '_else', 'Otherwise', ROWS.slice(0, AUTO), { phone: true, def: 'day_utc', needs: [row, AUTO], sub: 'Less what the other row has' });
+}
 var LIMITS = [5, 8, 10, 12, 15, 20, 25, 30]; // knots
 var TRACK_DEFAULTS = ['sky', 'calendar', 'temperature', 'wind'];
 
@@ -96,7 +104,9 @@ var SECTIONS = [
     toggle('pin_crosswind', 'Crosswind over your limit', 'And how strong it gets', true, { phone: true })] },
   { title: 'Text', settings: [
     choice('top', 'Top row', ROWS, { group: 'row', short: 'the top row', sub: '18:10Z is the time in UTC' }),
+    otherwise('top'),
     choice('bottom', 'Bottom row', ROWS, { group: 'row', def: 'none', sub: 'The next event takes its place' }),
+    otherwise('bottom'),
     choice('event', 'Next event', [['both', '14:12 in 5h 20m'], ['time', '14:12'], ['countdown', 'in 5h 20m'],
       ['off', 'Hidden']], { sub: 'Within 12 hours' }),
     toggle('trips', 'Airports in the title', 'KPAE-KBOI in the colours of their forecasts. Only the codes leave the phone.',
@@ -177,8 +187,19 @@ function options(v) {
   }).join('');
 }
 
-// Whether the top or the bottom row is set to `id`.
-function row(v, id) { return v.top === id || v.bottom === id; }
+// What each row may show, the top one first: what one that chooses for itself does otherwise.
+function rows(v) { return ['top', 'bottom'].map(function (r) { return v[r] === 'auto' ? v[r + '_else'] : v[r]; }); }
+// Whether the top or the bottom row may show `id`.
+function row(v, id) { return rows(v).indexOf(id) >= 0; }
+
+// What the rows want of the wearer's complications (picks.js follow); null for nothing.
+function picks(v) {
+  var auto = v.top === 'auto' || v.bottom === 'auto', each = rows(v);
+  if (!auto && !row(v, 'picks')) return null;
+  return { picks: each.map(function (id) { return id === 'picks'; }), auto: auto,
+    dated: ['top', 'bottom'].some(function (r) { return v[r] === 'auto' && v[r + '_else'] === 'day_utc'; }),
+    own: each.map(function (id) { return String.fromCharCode(48 + ROWS.map(function (o) { return o[0]; }).indexOf(id)); }).join(''), every: EVERY[v.update] };
+}
 
 // What each of the watch's tracks shows: the track settings up to the count, null past it.
 function trackKinds(v) {
@@ -203,5 +224,5 @@ function pageURL(notes) {
   return page.url(v, sections);
 }
 
-module.exports = { KINDS: KINDS, trackKinds: trackKinds, row: row, load: load, save: save, saved: saved, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
+module.exports = { KINDS: KINDS, trackKinds: trackKinds, row: row, rows: rows, picks: picks, load: load, save: save, saved: saved, options: options, pageURL: pageURL, SECTIONS: SECTIONS, WATCH: WATCH,
   defaults: function () { return checked(null); } };

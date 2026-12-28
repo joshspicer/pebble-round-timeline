@@ -236,5 +236,21 @@ test('settings: the track count hides the tracks past it', function () {
   delete global.localStorage;
 });
 
+test('settings: what the rows want of the wearer\'s complications, and nothing until they\'re picked', function () {
+  global.localStorage = { getItem: function () { return null; }, setItem: function () {} };
+  var config = require('../src/pkjs/config'), d = config.defaults();
+  function want(top, bottom, topElse, bottomElse) { d.top = top; d.bottom = bottom; d.top_else = topElse || 'day_utc'; d.bottom_else = bottomElse || 'day_utc'; return config.picks(d); }
+  assert.strictEqual(want('day', 'none'), null);
+  assert.strictEqual(config.options(config.defaults()).length, config.WATCH.length);
+  assert.deepStrictEqual(want('picks', 'day'), { picks: [true, false], auto: false, dated: false, own: ';0', every: 1800 });
+  assert.deepStrictEqual(want('day', 'auto'), { picks: [false, false], auto: true, dated: true, own: '03', every: 1800 });
+  assert.deepStrictEqual(want('auto', 'picks', 'picks'), { picks: [true, true], auto: true, dated: false, own: ';;', every: 1800 });
+  assert.ok(want('auto', 'none', 'airport') && config.row(d, 'airport'), 'fetched for what it may show');
+  assert.ok(want('day', 'none', 'airport') === null && !config.row(d, 'airport'));
+  d.update = '2_h';
+  assert.strictEqual(want('picks', 'none').every, 7200);
+  delete global.localStorage;
+});
+
 console.log(failed ? failed + ' failed' : 'all ' + passed + ' passed');
 process.exit(failed ? 1 : 0);

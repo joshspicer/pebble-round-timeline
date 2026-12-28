@@ -1,7 +1,7 @@
 // The settings page the Pebble app opens for the face. It's drawn from config.js SECTIONS: a switch is a
 // checkbox, a text setting a field, a choice whose options have notes is a list to tick, any other choice a menu,
 // which warns when it repeats another of its group or needs a setting that's empty (config.js `group`, `covers`,
-// `requires`). Save returns every value (settings_shell.js). A text setting can carry a note from the phone about
+// `requires`). Save returns every value (settings_shell.js). A text setting or a menu can carry a note from the phone about
 // the value it last used (`note`: { value, text, warn }), shown under it until the value changes.
 var shell = require('./settings_shell');
 
@@ -48,7 +48,11 @@ function pageScript(SECTIONS, S) {
       sel.appendChild(opt);
     });
     sel.value = v[s.id];
-    sel.onchange = function () { v[s.id] = s.options[sel.selectedIndex].id; }; // an id needn't be text
+    var note = s.note && s.note.text && row.firstChild.appendChild(el('div', s.note.warn ? 'warn' : 'note', s.note.text));
+    sel.onchange = function () {
+      v[s.id] = s.options[sel.selectedIndex].id;
+      if (note) note.style.display = v[s.id] === s.note.value ? '' : 'none';
+    }; // an id needn't be text
     row.appendChild(sel);
     group.appendChild(row);
   }

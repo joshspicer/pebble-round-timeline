@@ -14,6 +14,7 @@ var taf = require('./taf');
 var trips = require('./trips');
 var runways = require('./runways');
 var sun = require('./sun');
+var picks = require('./picks');
 
 var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
@@ -23,6 +24,8 @@ var TRIPS = 'trips';      // localStorage: the trips' last categories, to tell w
 var NOTES = 'notes';      // localStorage: notes for the settings page (config.pageURL)
 var KEPT_FOR = 24 * 3600;  // a kept answer stands in this long (tracks.js SPAN: what's past is cut off)
 var RUNWAYS_FOR = 7 * KEPT_FOR; // an airport's runways aren't asked for again within this
+
+var TOGETHER_MS = 1000;   // the complications' answers within this go in one message
 
 var last = null; // the last day gathered, so a calendar change can be sent with the weather it had
 
@@ -170,7 +173,9 @@ function send(msg, only, sent) {
     if (!only || msg[k] !== undefined) out[k] = msg[k] === undefined || msg[k] === null ? '' : msg[k];
   });
   if (msg.WORSE) out.WORSE = 1;
-  out.OPTIONS = config.options(config.load());
+  var s = config.load(), want = config.picks(s);
+  if (want) out.PICKS = picks.encode(want);
+  out.OPTIONS = config.options(s);
   Pebble.sendAppMessage(out, function () { console.log('Round Timeline: sent'); if (sent) sent(); },
     function (e) { console.log('Round Timeline: send failed ' + JSON.stringify(e)); });
 }
@@ -278,10 +283,27 @@ function sourceChanged() {
   send(msg, true);
 }
 
+// The wearer's complications, if a row shows them; their changes go to the watch by themselves.
+var repick;
+function followPicks() {
+  picks.follow(config.picks(config.load()), function () {
+    clearTimeout(repick);
+    repick = setTimeout(function () {
+      var no = picks.denied(), s = config.load();
+      ['top', 'bottom'].forEach(function (r) {
+        var id = s[r] === 'auto' ? r + '_else' : r;
+        note(id, s[id], { text: s[id] === 'picks' && no.length ? 'This face may not read ' + no.join(', ') : '', warn: true });
+      });
+      send({}, true);
+    }, TOGETHER_MS);
+  });
+}
+
 Pebble.addEventListener('ready', function () {
   if (!sources.subscribe(sourceChanged)) console.log('Round Timeline: no plugin sources (Pebble app before 2.0)');
+  followPicks();
   refresh();
 });
 Pebble.addEventListener('appmessage', function (e) { if (e.payload && e.payload.REFRESH) refresh(); });
 Pebble.addEventListener('showConfiguration', function () { Pebble.openURL(config.pageURL(stored(NOTES))); });
-Pebble.addEventListener('webviewclosed', function (e) { if (config.save(e && e.response)) refresh(); });
+Pebble.addEventListener('webviewclosed', function (e) { if (config.save(e && e.response)) { followPicks(); refresh(); } });
