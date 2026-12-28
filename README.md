@@ -177,9 +177,11 @@ Open it on your iPhone and share it to the Pebble app, or run
 `pebble install --phone <IP> pebble-round-timeline.pbw` with the Pebble app's Developer Connection on.
 
 **Appstore releases** are automatic: bump `version` in `package.json` (`major.minor.0`) and push to main.
-The Publish workflow (`.github/workflows/publish.yml`) uploads that version to the Pebble appstore, updates the
-listing's description (`store/description.txt`) and tags it with a GitHub release; every store release needs a version not used before
+The Publish workflow (`.github/workflows/publish.yml`) uploads that version to the Pebble appstore and tags
+it with a GitHub release; every store release needs a version not used before
 ([preparing a submission](https://developer.repebble.com/guides/appstore-publishing/preparing-a-submission)).
 It signs in with the dashboard's "Publish from GitHub Actions" setting, which trusts `publish.yml` on main:
 no stored credentials. A workflow can add releases to an app but not create one, so the first release was
-published by hand (`pebble publish`, signed in) and tagged.
+published by hand (`pebble publish`, signed in) and tagged. Nor can it change the listing's
+description (the store answers 401). After changing `store/description.txt`, signed in:
+`pebble app-update --description "$(cat store/description.txt)"`.
