@@ -15,6 +15,7 @@ var trips = require('./trips');
 var runways = require('./runways');
 var sun = require('./sun');
 var picks = require('./picks');
+var again = require('./again');
 
 var TRACKS = 4;           // TRACK0..TRACK3 (package.json messageKeys)
 var TEMP_FOR = 3 * 3600;  // the temperature hides this long after it was fetched
@@ -60,6 +61,7 @@ function answer(name, url, done, fresh) {
       done(body, now);
       return;
     }
+    again.miss();
     if (had && had.url === url && now - had.at < KEPT_FOR) done(parse(had.text), had.at);
     else done(null);
   });
@@ -195,6 +197,7 @@ function deliver(s) {
 // The phone's position; if it won't give one, the last it gave.
 function position(done) {
   var fallback = function () {
+    again.miss();
     var p = null;
     try { p = JSON.parse(localStorage.getItem(POSITION)); } catch (e) { p = null; }
     done(p ? p.lat : null, p ? p.lon : null);
@@ -233,6 +236,7 @@ function note(id, value, n) {
 
 // Every answer it needs at once, then the day from them all; one it doesn't need stays null.
 function refresh() {
+  again.begin();
   var s = config.load(), kinds = config.trackKinds(s);
   if (sample()) { send(build(demo.context(Date.now() / 1000), s)); return; }
   var got = {}, fetched = {}, waiting = 1, away = trips.ids(planned(sources.list(), s, Date.now() / 1000));
@@ -244,6 +248,7 @@ function refresh() {
     last.fetched = fetched.weather;
     last.reports = timelines(away, got.tripMetars, got.tripTafs);
     deliver(s);
+    again.end(refresh);
   };
   var ask = function (name, url, fresh) {
     waiting++;

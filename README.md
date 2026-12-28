@@ -122,7 +122,7 @@ it, and a line with no text is a gap (`src/pkjs/schedule.js`). So the ring moves
 | `AIRPORT` | the airport and its flight category from each change on, `unix\tKPAE MVFR`, while a row shows it |
 | `OPTIONS` | the watch's settings (above) |
 | `PICKS` | only while a spot shows them, tabs between: until when the wearer's complications stand; until when the flashcards due do, and how many; the format of the date and UTC if a plugin has one (`src/c/clock.h`); how spots that choose for themselves do, a character for each row: '0' plus the `Row` they show otherwise; then each spot's complication. One that's a time comes as `\1` and unix seconds, one of a clock's as `\2` and its format, and the watch writes them |
-| `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect) |
+| `REFRESH` | watch → phone: send everything again (as often as the settings say, with More Info, on reconnect). An answer that doesn't come the phone asks for again by itself, a minute later (`again.js`) |
 
 Sources:
 
