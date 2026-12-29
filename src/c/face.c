@@ -125,7 +125,7 @@ void face_draw(GContext *ctx, GRect bounds, const FaceState *st) {
     dial_hands(ctx, bounds, &local, sec == SECONDS_ALWAYS || (sec == SECONDS_MORE && st->more));
   }
   Event e;
-  bool busy = opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e);
+  bool busy = opt(OPT_EVENT) != EVENT_OFF && data_event(st->now, 0, &e) && e.start - st->now <= opt_near_seconds();
   bool covered = st->open < bounds.size.h; // the timeline peek would half cover an event or the bottom row
   bool open = !busy && !covered, above = busy && !covered && !digital && hands_over(&local);
   int down = open ? lower() : 0;

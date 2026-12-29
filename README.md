@@ -48,7 +48,7 @@ the edge of the dial. The hour hand points at now; the ring runs from there roun
   same letter as your airport's, since many are words too (SAVE, HEAT). Titles are read on the phone; only
   the codes are looked up. It's a glance at the weather, not a briefing.
 - **The middle** has the top row above the hub and the next event below it: "14:12 in 5h 20m" over its title
-  (today), or "SUN 09:30" (later), within 12 hours. While both hands point down, over the event, it changes places with the top row. While there's no event, the bottom row has its place. Both give way
+  (today), or "SUN 09:30" (later), within 12 hours, or as few as 1 (a setting). While both hands point down, over the event, it changes places with the top row. While there's none, the bottom row has its place. Both give way
   when the system's timeline peek covers them, and so do the ring's icons there.
 - **The top and bottom rows** (`src/c/rows.c`) each show one of the same things: the date, UTC ("18:10Z", always
   24-hour), the two together ("SAT 19 · 18:10Z"), the temperature, the next sunrise or sunset, the airport's flight
@@ -89,7 +89,7 @@ look and its Save are `settings_shell.js`, the same file as in
 - **Icons on the ring:** sunrise and sunset, night landings counting, rain or snow starting, events starting, the high and low,
   flight category changes and a crosswind over your limit (with an airport set).
 - **Text:** the top and bottom rows (and what an Automatic one shows otherwise), the next event's line (time and countdown,
-  either alone, or hidden), whether airports in its title show their forecast, and bright at rest.
+  either alone, or hidden) and how near it has to be, whether airports in its title show their forecast, and bright at rest.
 - **Status icons:** only problems (a low watch battery, a disconnected phone), all, or off.
 - **More Info:** two flicks, three or off, and how long it lasts.
 - **Buzz:** before an event, when a trip's forecast gets worse, on the hour, when the phone disconnects. None of them in Quiet Time.

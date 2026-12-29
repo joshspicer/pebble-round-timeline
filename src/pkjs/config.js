@@ -5,7 +5,7 @@
 // SECTIONS is every setting, once: the page draws from it, and the watch's settings go from it into OPTIONS,
 // one character each in the order listed (src/c/options.h has the same fields and choices in the same
 // order; tests/schedule.test.js checks they match). A choice's first option is its default unless `def`
-// says otherwise. `phone: true` settings stay on the phone. `needs: [id, n]` shows a setting only while
+// says otherwise. `phone: true` settings stay on the phone, and one with `last: true` comes after the others in OPTIONS. `needs: [id, n]` shows a setting only while
 // choice `id` is at its nth option or later (a track past the count is hidden), and
 // `unless: [id, option]` hides it while choice `id` is at that option. A text setting is cleaned
 // by its `clean` (empty if it isn't valid). Settings in one `group` (the tracks, the rows) are warned on the page
@@ -108,7 +108,9 @@ var SECTIONS = [
     choice('bottom', 'Bottom row', ROWS, { group: 'row', def: 'none', sub: 'The next event takes its place' }),
     otherwise('bottom'),
     choice('event', 'Next event', [['both', '14:12 in 5h 20m'], ['time', '14:12'], ['countdown', 'in 5h 20m'],
-      ['off', 'Hidden']], { sub: 'Within 12 hours' }),
+      ['off', 'Hidden']]),
+    choice('near', 'An event is near', [1, 3, 6, 12].map(function (h) { return [h + '_h', h + (h > 1 ? ' hours' : ' hour') + ' before']; }),
+      { def: '12_h', last: true, unless: ['event', 'off'], sub: 'Farther off, it isn\u2019t shown' }),
     toggle('trips', 'Airports in the title', 'KPAE-KBOI in the colours of their forecasts. Only the codes leave the phone.',
       true, { phone: true }),
     toggle('bright', 'Bright at rest', 'Easier to read with the light off, but the time stands out less')] },
@@ -144,7 +146,7 @@ var SECTIONS = [
 ];
 
 var ALL = [].concat.apply([], SECTIONS.map(function (s) { return s.settings; }));
-var WATCH = ALL.filter(function (s) { return !s.phone; });
+var WATCH = ALL.filter(function (s) { return !s.phone && !s.last; }).concat(ALL.filter(function (s) { return s.last; }));
 
 function valid(s, v) {
   if (s.kind === 'switch') return typeof v === 'boolean';

@@ -5,9 +5,13 @@
 
 static char s_options[OPT_COUNT + 1] = OPT_DEFAULT;
 
-// Only a saved string with every field counts.
+// One saved before the fields at the end were there leaves those at their defaults.
 void options_load(void) {
-  if (persist_get_size(PERSIST_OPTIONS) == sizeof(s_options)) persist_read_string(PERSIST_OPTIONS, s_options, sizeof(s_options));
+  char saved[sizeof(s_options)];
+  int size = persist_get_size(PERSIST_OPTIONS);
+  if (size <= OPT_NEAR || size > (int)sizeof(saved)) return;
+  persist_read_string(PERSIST_OPTIONS, saved, sizeof(saved));
+  memcpy(s_options, saved, strlen(saved));
 }
 
 bool options_set(const char *options) {
@@ -32,4 +36,9 @@ int opt_alert_lead(void) {
 int opt_update_seconds(void) {
   static const int16_t kMinutes[] = { 30, 15, 60, 120 };
   return kMinutes[opt(OPT_UPDATE)] * 60;
+}
+
+int opt_near_seconds(void) {
+  static const uint8_t kHours[] = { 1, 3, 6, 12 };
+  return kHours[opt(OPT_NEAR)] * 3600;
 }
