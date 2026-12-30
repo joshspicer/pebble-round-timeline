@@ -13,13 +13,14 @@
 // screen, and the rest soon after bring More Info up for a while (and ask the phone for fresh data).
 // The buzzes (an event coming up, a trip's forecast getting worse, the hour, the phone going) never come in Quiet Time.
 
-#define ASK_MIN_GAP 60        // More Info asks at most once a minute
+#define ASK_MIN_GAP 60        // flick or backlight nudges the phone at most once a minute
+#define ASK_NUDGE (10 * 60)   // periodic BLE nudge so iOS wakes the Pebble app for plugin updates
 #define SECOND_FLICK_MS 1500  // the second flick comes this soon after the one that lit the screen
 #define THIRD_FLICK_MS 1000   // and a third this soon after the second
 
 static Window *s_window;
 static Layer *s_canvas;
-static time_t s_more_until, s_last_ask;
+static time_t s_more_until, s_last_ask, s_last_nudge;
 static AppTimer *s_more_timer, *s_flick_timer;
 static int s_flicks;
 static TimeUnits s_unit;
@@ -34,12 +35,21 @@ static void canvas_update(Layer *layer, GContext *ctx) {
 
 static void redraw(void) { layer_mark_dirty(s_canvas); }
 
-// Asks the phone for fresh data: the JS side reads the calendar, fetches the weather and sends the ring.
-static void ask_phone(void) {
+// Asks the phone for fresh data (`kind` 1: full refresh; 2: BLE wake nudge that lets the phone reuse cached weather/reports).
+static void ask_phone(uint8_t kind) {
   DictionaryIterator *out;
   if (app_message_outbox_begin(&out) != APP_MSG_OK) return;
-  dict_write_uint8(out, MESSAGE_KEY_REFRESH, 1);
-  if (app_message_outbox_send() == APP_MSG_OK) s_last_ask = time(NULL);
+  dict_write_uint8(out, MESSAGE_KEY_REFRESH, kind);
+  if (app_message_outbox_send() == APP_MSG_OK) {
+    time_t now = time(NULL);
+    s_last_nudge = now;
+    if (kind == 1) s_last_ask = now;
+  }
+}
+
+// Wakes the phone over Bluetooth on wrist flick, backlight, or periodic nudge, at most once a minute.
+static void nudge(void) {
+  if (time(NULL) - s_last_nudge >= ASK_MIN_GAP) ask_phone(2);
 }
 
 static void buzz(void (*pattern)(void)) {
@@ -73,7 +83,8 @@ static void tick(struct tm *t, TimeUnits changed) {
   redraw();
   if (changed & MINUTE_UNIT) alert(now);
   if (changed & HOUR_UNIT && opt(OPT_CHIME)) buzz(vibes_short_pulse);
-  if (now - s_last_ask >= opt_update_seconds()) ask_phone();
+  if (now - s_last_ask >= opt_update_seconds()) ask_phone(1);
+  else if (now - s_last_nudge >= ASK_NUDGE) ask_phone(2);
 }
 
 static void more_done(void *ctx) { s_more_timer = NULL; tick_unit(); redraw(); }
@@ -92,10 +103,11 @@ static void toggle_more(void) {
     s_more_until = 0;
     tick_unit();
     redraw();
+    nudge();
     return;
   }
   show_more();
-  if (now - s_last_ask >= ASK_MIN_GAP) ask_phone();
+  if (now - s_last_ask >= ASK_MIN_GAP) ask_phone(1);
 }
 
 static Gesture gesture(void) { return opt(OPT_GESTURE); }
@@ -109,6 +121,8 @@ static void flicks_done(void *ctx) {
 }
 
 static void flick(AccelAxisType axis, int32_t direction) {
+  nudge();
+  if (gesture() == GESTURE_OFF) return;
   if (s_flick_timer) app_timer_cancel(s_flick_timer);
   s_flick_timer = NULL;
   s_flicks++;
@@ -116,12 +130,14 @@ static void flick(AccelAxisType axis, int32_t direction) {
   else s_flick_timer = app_timer_register(s_flicks == 1 ? SECOND_FLICK_MS : THIRD_FLICK_MS, flicks_done, NULL);
 }
 
-// The services the settings call for: ticks for the second hand, flicks only while a gesture is set.
+static void backlight(bool on) {
+  if (on) nudge();
+}
+
+// The services the settings call for: ticks for the second hand; flicks stay subscribed to nudge the phone.
 static void subscribe(void) {
   s_more_until = 0;
   tick_unit();
-  accel_tap_service_unsubscribe();
-  if (gesture() != GESTURE_OFF) accel_tap_service_subscribe(flick);
 }
 
 static void inbox(DictionaryIterator *iter, void *ctx) {
@@ -137,7 +153,7 @@ static void inbox(DictionaryIterator *iter, void *ctx) {
 
 static void connection(bool connected) {
   redraw();
-  if (connected) ask_phone();
+  if (connected) ask_phone(1);
   else if (opt(OPT_DISCONNECT)) buzz(vibes_long_pulse);
 }
 
@@ -167,17 +183,20 @@ static void init(void) {
   uint32_t want = SLOT_COUNT * (SLOT_LEN + 8), max = app_message_inbox_size_maximum();
   app_message_open(want < max ? want : max, 64);
   options_load();
+  // The JS side sends everything when it starts (its "ready" event), so the face doesn't ask here.
+  s_last_ask = s_last_nudge = time(NULL);
   subscribe();
+  accel_tap_service_subscribe(flick);
+  backlight_service_subscribe(backlight);
   connection_service_subscribe((ConnectionHandlers){ .pebble_app_connection_handler = connection });
   battery_state_service_subscribe(battery);
   unobstructed_area_service_subscribe((UnobstructedAreaHandlers){ .did_change = unobstructed_done }, NULL);
-  // The JS side sends everything when it starts (its "ready" event), so the face doesn't ask here.
-  s_last_ask = time(NULL);
 }
 
 static void deinit(void) {
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
+  backlight_service_unsubscribe();
   connection_service_unsubscribe();
   battery_state_service_unsubscribe();
   unobstructed_area_service_unsubscribe();

@@ -95,6 +95,10 @@ assert.ok(urls.some(function (u) { return u.indexOf('ids=KBOI,KPAE&') > 0; }));
 assert.ok(urls.every(function (u) { return !/secret|client/i.test(u); }), 'only the codes leave the phone');
 assert.strictEqual(latest().WORSE, undefined);
 vis = 2;
+urls.length = 0;
+handlers.appmessage({ payload: { REFRESH: 2 } }); // BLE nudge reuses cached METAR/TAF
+assert.strictEqual(urls.length, 0, 'nudge reuses cached reports');
+assert.strictEqual(latest().TRIPS, start + '\tKPAE:VFR KBOI:VFR\n');
 handlers.appmessage({ payload: { REFRESH: 1 } });
 assert.strictEqual(latest().TRIPS, start + '\tKPAE:VFR KBOI:IFR\n');
 assert.strictEqual(latest().WORSE, 1);

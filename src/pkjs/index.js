@@ -24,6 +24,9 @@ var POSITION = 'position'; // localStorage: the last position the phone gave, fo
 var TRIPS = 'trips';      // localStorage: the trips' last categories, to tell when one gets worse
 var NOTES = 'notes';      // localStorage: notes for the settings page (config.pageURL)
 var KEPT_FOR = 24 * 3600;  // a kept answer stands in this long (tracks.js SPAN: what's past is cut off)
+var WEATHER_FOR = 15 * 60; // seconds Open-Meteo stands, so frequent BLE nudges don't refetch every minute
+var REPORTS_FOR = 5 * 60;
+var FORECAST_FOR = 10 * 60;
 var RUNWAYS_FOR = 7 * KEPT_FOR; // an airport's runways aren't asked for again within this
 
 var TOGETHER_MS = 1000;   // the complications' answers within this go in one message
@@ -235,7 +238,8 @@ function note(id, value, n) {
 }
 
 // Every answer it needs at once, then the day from them all; one it doesn't need stays null.
-function refresh() {
+// With `nudge` (REFRESH=2), cached weather/reports stand while the BLE wake lets plugins refresh.
+function refresh(nudge) {
   again.begin();
   var s = config.load(), kinds = config.trackKinds(s);
   if (sample()) { send(build(demo.context(Date.now() / 1000), s)); return; }
@@ -257,18 +261,18 @@ function refresh() {
   var across = kinds.indexOf('crosswind') >= 0 || s.pin_crosswind;
   if (s.airport && across) ask('details', reportURL('airport', s.airport), RUNWAYS_FOR);
   if (s.airport && (across || kinds.indexOf('taf') >= 0 || s.pin_flight || config.row(s, 'airport'))) {
-    ask('metar', reportURL('metar', s.airport));
-    ask('taf', reportURL('taf', s.airport));
+    ask('metar', reportURL('metar', s.airport), nudge ? REPORTS_FOR : 0);
+    ask('taf', reportURL('taf', s.airport), nudge ? FORECAST_FOR : 0);
   }
   if (away.length) {
-    ask('tripMetars', reportURL('metar', away.join(',')));
-    ask('tripTafs', reportURL('taf', away.join(',')));
+    ask('tripMetars', reportURL('metar', away.join(',')), nudge ? REPORTS_FOR : 0);
+    ask('tripTafs', reportURL('taf', away.join(',')), nudge ? FORECAST_FOR : 0);
   }
   waiting++;
   position(function (lat, lon) {
     if (lat !== null) {
-      ask('weather', weatherURL(lat, lon));
-      if (kinds.indexOf('air') >= 0) ask('air', airURL(lat, lon));
+      ask('weather', weatherURL(lat, lon), nudge ? WEATHER_FOR : 0);
+      if (kinds.indexOf('air') >= 0) ask('air', airURL(lat, lon), nudge ? WEATHER_FOR : 0);
     }
     settle();
   });
@@ -309,6 +313,6 @@ Pebble.addEventListener('ready', function () {
   followPicks();
   refresh();
 });
-Pebble.addEventListener('appmessage', function (e) { if (e.payload && e.payload.REFRESH) refresh(); });
+Pebble.addEventListener('appmessage', function (e) { if (e.payload && e.payload.REFRESH) refresh(e.payload.REFRESH === 2); });
 Pebble.addEventListener('showConfiguration', function () { Pebble.openURL(config.pageURL(stored(NOTES))); });
 Pebble.addEventListener('webviewclosed', function (e) { if (config.save(e && e.response)) { followPicks(); refresh(); } });
